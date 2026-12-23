@@ -32,7 +32,7 @@ export function parseNumber(value: string, label: string): number | null {
 
 export type ExerciseInput = Record<keyof Exercise, string>;
 export const blankExercise: ExerciseInput = { name: '', body_part: '', weight_kg: '', sets: '', reps: '', memo: '' };
-export const isBlank = (e: ExerciseInput) => !e.name.trim() && !e.weight_kg && !e.sets && !e.reps && !e.memo.trim();
+export const isBlank = (e: ExerciseInput) => !e.name.trim() && !e.weight_kg && !e.sets && !e.reps;
 export const toInput = (e: Exercise): ExerciseInput => ({ name: e.name, body_part: e.body_part, weight_kg: String(e.weight_kg ?? ''), sets: String(e.sets ?? ''), reps: String(e.reps ?? ''), memo: e.memo ?? '' });
 export function parseExercises(rows: ExerciseInput[]): Exercise[] {
   return rows.filter(e => !isBlank(e)).map((e, i) => {

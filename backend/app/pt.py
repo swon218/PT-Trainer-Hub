@@ -11,6 +11,7 @@ from .core import Store, Trainer, not_found
 router = APIRouter()
 
 MEASURES = ("weight", "body_fat", "muscle")
+COPIED = ("calories", "duration_min", "avg_heart_rate", "intensity", "trainer_memo", "diet_memo")  # 지난 수업에서 불러올 칸
 EXERCISE_COLS = "name,body_part,weight_kg,sets,reps,memo"
 Memo = Annotated[str, Field(max_length=4000)]
 Short = Annotated[str, Field(max_length=200)]
@@ -195,6 +196,7 @@ def session_form(id: UUID, s: Trainer, session_id: UUID | None = None):
     found = packages(s, str(id))
     return {
         "last_exercises": s.rows("session_exercises", EXERCISE_COLS, ("position", "id"), lambda q: q.eq("session_id", last)) if last else [],
+        "last_session": {k: v for k, v in s.get("pt_sessions", last).items() if k in COPIED} if last else {},
         "last_measures": last_measures(earlier),
         "exercise_names": names,
         "package": next(p for p in found if p["id"] == session["package_id"]) if session else current_package(found) if found else None,

@@ -15,8 +15,8 @@ async function download(url: string) {
   if (!r?.ok) throw new Error('사진을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
   return r;
 }
-// 이보다 먼저 만든 이미지에는 회원에게 보이지 않아야 할 회차 문구가 있어 다시 만든다.
-const PROGRESS_REMOVED = Date.parse('2026-12-23T21:20:00+09:00');
+// 카드의 구성을 바꾼 시각. 이보다 먼저 만든 이미지는 옛 구성이라 다시 만든다. 카드를 바꾸면 배포할 때의 시각으로 고친다(미래로 두면 열 때마다 다시 만든다).
+const CARD_CHANGED = Date.parse('2026-12-24T04:10:00+09:00');
 
 /** 저장된 수업 한 건: 리포트 이미지를 미리 만들어 두고, 공유 단추는 준비된 이미지만 넘긴다. */
 export default function SessionView({ id, state, run }: { id: string; state: State; run: Run }) {
@@ -37,7 +37,7 @@ export default function SessionView({ id, state, run }: { id: string; state: Sta
       setSession(s);
       const saved = s.report_url && !remake ? await download(s.report_url) : null;
       let blob: Blob;
-      if (saved && Date.parse(saved.headers.get('last-modified') ?? '') >= PROGRESS_REMOVED) blob = await saved.blob();
+      if (saved && Date.parse(saved.headers.get('last-modified') ?? '') >= CARD_CHANGED) blob = await saved.blob();
       else {
         await Promise.all(s.photos.filter(p => p.in_report).map(async p => { urls[p.id] = URL.createObjectURL(await (await download(p.url)).blob()); }));
         if (stale()) return;
@@ -89,9 +89,9 @@ export default function SessionView({ id, state, run }: { id: string; state: Sta
 /** 카드에는 넣지 않는 기록 */
 function PrivateNotes({ session: s }: { session: Session }) {
   const hidden = s.photos.filter(p => !p.in_report);
-  if (!s.condition && !s.pain && !hidden.length) return null;
+  if (!s.condition && !s.pain && !s.homework && !hidden.length) return null;
   return <section className="panel stack"><h2>리포트에 넣지 않은 기록</h2>
-    {s.condition && <p>컨디션 {s.condition} / 5</p>}{s.pain && <p>통증·불편 부위: {s.pain}</p>}
+    {s.condition && <p>컨디션 {s.condition} / 5</p>}{s.pain && <p>통증·불편 부위: {s.pain}</p>}{s.homework && <p className="pre">다음 수업까지 과제: {s.homework}</p>}
     {hidden.length > 0 && <div className="photo-strip">{hidden.map(p => <figure key={p.id}><img src={p.url} alt="" loading="lazy" /><figcaption>{[p.kind, p.angle].filter(Boolean).join(' · ')}</figcaption></figure>)}</div>}
   </section>;
 }

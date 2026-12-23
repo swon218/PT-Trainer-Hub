@@ -156,8 +156,9 @@ def test_exercise_required_unless_no_show(api):
 
 def test_form_helpers_and_last_measures(api):
     m = api.member(total=10)
-    assert api("GET", f"/members/{m}/form")["last_exercises"] == []
-    first, _ = api.session(m, session_date="2026-01-01", weight=75.5, body_fat=22)
+    empty = api("GET", f"/members/{m}/form")
+    assert empty["last_exercises"] == [] and empty["last_session"] == {}
+    first, _ = api.session(m, session_date="2026-01-01", weight=75.5, body_fat=22, calories=420, trainer_memo="무릎 주의", pain="허리")
     api("PUT", f"/sessions/{uuid4()}", {"member_id": m, "session_date": "2026-01-02", "status": "no_show"})
     third, _ = api.session(m, session_date="2026-01-03", weight=74, exercises=[{"name": "플랭크", "body_part": "코어", "sets": 3}])
     form = api("GET", f"/members/{m}/form")
@@ -167,6 +168,8 @@ def test_form_helpers_and_last_measures(api):
     # 지난 기록을 고칠 때는 그 수업보다 앞선 값만 쓴다.
     editing = api("GET", f"/members/{m}/form?session_id={third}")
     assert editing["last_exercises"][0]["name"] == "스쿼트" and editing["last_measures"]["weight"] == 75.5
+    # 그날의 통증이나 회차 정보는 다음 수업으로 넘기지 않는다.
+    assert editing["last_session"] == {"calories": 420, "duration_min": None, "avg_heart_rate": None, "intensity": None, "trainer_memo": "무릎 주의", "diet_memo": None}
     assert api("GET", f"/sessions/{first}")["last_measures"]["weight"] is None
 
 

@@ -9,7 +9,7 @@ import { angles, blankExercise, bodyParts, exerciseText, isBlank, isBodyPhotoSes
 import { CheckLabel, Chips, Modal, type Run } from './ui';
 import { memberInput } from './members';
 
-type FormInfo = { last_exercises: Exercise[]; last_measures: Measures; exercise_names: Record<string, string>; package: Package | null };
+type FormInfo = { last_exercises: Exercise[]; last_session?: Partial<Pick<Session, NumberKey | 'intensity' | 'trainer_memo' | 'diet_memo'>> /* 서버를 갱신하기 전에는 없다 */; last_measures: Measures; exercise_names: Record<string, string>; package: Package | null };
 type PhotoItem = PhotoMeta & { id: string; saved: boolean; url?: string; file?: Blob };
 const numberFields = { weight: '체중', body_fat: '체지방', muscle: '골격근', calories: '칼로리', duration_min: '시간', avg_heart_rate: '심박수' } as const;
 const textFields = ['pain', 'intensity', 'trainer_memo', 'diet_memo', 'homework'] as const;
@@ -87,7 +87,13 @@ function Editor({ busy, run, member, session, info, date }: Shared & { member: M
     const last = name in info.last_measures ? info.last_measures[name as keyof Measures] : null;
     return <label key={name}>{label}<input inputMode="decimal" {...input(name)} placeholder={last === null ? '' : `지난 ${last}`} /></label>;
   };
-  const copyLast = (keep: ExerciseInput[]) => { set({ exercises: [...keep, ...info.last_exercises.map(toInput)] }); setAskCopy(false); toast.success('지난 수업 운동을 불러왔습니다. 달라진 숫자만 고치세요.'); };
+  /** 사진을 뺀 리포트 내용을 지난 수업에서 가져온다. 운동 외의 칸은 비어 있을 때만 채워 이미 쓴 내용을 덮어쓰지 않는다. */
+  const copyLast = (keep: ExerciseInput[]) => {
+    const blanks = Object.entries({ ...info.last_session, ...info.last_measures }).filter(([k, v]) => v !== null && !fields[k as NumberKey].trim());
+    set({ ...Object.fromEntries(blanks.map(([k, v]) => [k, String(v)])), exercises: [...keep, ...info.last_exercises.map(e => ({ ...toInput(e), memo: '' }))] });
+    setAskCopy(false);
+    toast.success('지난 수업 내용을 불러왔습니다. 달라진 것만 고치고 오늘 사진을 추가하세요.');
+  };
 
   async function addPhotos(e: ChangeEvent<HTMLInputElement>, kind: string, replaceId?: string) {
     const files = Array.from(e.target.files ?? []);
@@ -146,31 +152,45 @@ function Editor({ busy, run, member, session, info, date }: Shared & { member: M
     </section>
 
     {done && <>
+      {info.last_exercises.length > 0 && <button type="button" className="secondary" onClick={() => fields.exercises.every(isBlank) ? copyLast([]) : setAskCopy(true)}><Copy size={16} />지난 수업 운동 불러오기</button>}
+
       <section className="panel stack">
-        <div className="row-between"><h2>운동 목록</h2>{info.last_exercises.length > 0 && <button type="button" className="secondary" onClick={() => fields.exercises.every(isBlank) ? copyLast([]) : setAskCopy(true)}><Copy size={16} />지난 수업 운동 불러오기</button>}</div>
+        <h2>현재 신체 기록표</h2>
+        <div className="three">{numberInput('weight', '체중 (kg)')}{numberInput('body_fat', '체지방 (%)')}{numberInput('muscle', '골격근 (kg)')}</div>
+        <p className="muted small">비워 두면 리포트에 지난 측정값이 표시됩니다. {member.target_weight ? `목표 체중은 ${member.target_weight}kg입니다.` : '회원 정보에 목표 체중을 넣으면 함께 표시됩니다.'}</p>
+      </section>
+
+      <section className="panel stack">
+        <h2>오늘의 운동 요약</h2>
+        <div className="three">{numberInput('calories', '칼로리')}{numberInput('duration_min', '시간 (분)')}{numberInput('avg_heart_rate', '평균 심박수')}</div>
+        <div><p className="field-label">강도</p><Chips label="강도" clearable value={fields.intensity} options={['하', '중하', '중', '중상', '상']} onChange={v => set({ intensity: v ?? '' })} /></div>
+      </section>
+
+      <section className="panel stack">
+        <h2>오늘 수행한 운동</h2>
         <datalist id="exercise-names">{Object.keys(info.exercise_names).map(n => <option key={n} value={n} />)}</datalist>
         {fields.exercises.map((e, i) => <div className="exercise" key={i}>
           <div className="exercise-name"><input aria-label={`${i + 1}번째 종목명`} list="exercise-names" autoComplete="off" maxLength={60} placeholder="종목명" value={e.name} onChange={ev => { const name = ev.target.value, known = info.exercise_names[name.trim()]; setExercise(i, known ? { name, body_part: known } : { name }); }} />
             <select aria-label={`${i + 1}번째 부위`} value={e.body_part} onChange={ev => setExercise(i, { body_part: ev.target.value })}><option value="">부위</option>{bodyParts.map(b => <option key={b}>{b}</option>)}</select></div>
           <div className="exercise-numbers">{([['weight_kg', 'kg', 'decimal'], ['sets', '세트', 'numeric'], ['reps', '회', 'numeric']] as const).map(([k, label, mode]) => <label key={k}>{label}<input inputMode={mode} value={e[k]} onChange={ev => setExercise(i, { [k]: ev.target.value })} /></label>)}
             <button type="button" className="icon-button" aria-label={`${e.name || i + 1 + '번째 운동'} 삭제`} onClick={() => set({ exercises: fields.exercises.length > 1 ? fields.exercises.filter((_, n) => n !== i) : [blankExercise] })}><Trash2 size={18} /></button></div>
-          <input aria-label={`${i + 1}번째 종목 메모`} placeholder="종목 메모 (선택)" maxLength={200} value={e.memo} onChange={ev => setExercise(i, { memo: ev.target.value })} />
         </div>)}
         <button type="button" className="secondary" onClick={() => set({ exercises: [...fields.exercises, blankExercise] })}><Plus size={17} />운동 추가</button>
       </section>
 
       <section className="panel stack">
-        <h2>사진과 피드백</h2>
+        <h2>첨부 운동 사진 및 개별 피드백</h2>
         {bodyPhotoDay && <div className="notice"><strong>이번 회차는 체형 사진 촬영 회차입니다.</strong><p>정면·측면·후면을 찍어 두면 나중에 변화를 비교할 수 있어요. 건너뛰어도 됩니다.</p></div>}
         {needsConsent && <CheckLabel checked={false} onChange={() => run(async () => { await api('PUT', '/members/' + member.id, { body: { ...memberInput(member), photo_consent_at: new Date().toISOString() } }); toast.success('사진 저장 동의를 기록했습니다.'); })}>회원에게 사진 저장 동의를 받았습니다 <small className="muted">(체형 사진 저장에 필요)</small></CheckLabel>}
         {photos.map((p, i) => <article className="photo" key={p.id}>
           <div className="photo-top">{p.url ? <img src={p.url} alt={`사진 ${i + 1}`} /> : p.saved ? <span className="photo-missing">저장됨</span> : <label className="photo-missing">다시 선택<input type="file" accept="image/*" hidden onChange={e => addPhotos(e, p.kind, p.id)} /></label>}
-            <div className="grow"><strong className="small">사진 {i + 1}</strong><Chips label={`사진 ${i + 1} 종류`} value={p.kind} options={photoKinds} onChange={kind => setPhoto(p.id, { kind: kind!, in_report: kind !== '체형', exercise_name: kind === '운동 자세' ? p.exercise_name : null, angle: kind === '운동 자세' || kind === '체형' ? p.angle : null })} /></div>
+            <label className="grow">사진 {i + 1} 피드백<textarea rows={3} maxLength={4000} placeholder="예: 무릎 위치 주의" value={p.feedback ?? ''} onChange={e => setPhoto(p.id, { feedback: e.target.value })} /></label></div>
+          <div className="photo-more"><details open={p.kind === '체형'}><summary>{p.kind}{!p.in_report && ' · 리포트에 안 나감'}</summary><div className="stack">
+            <Chips label={`사진 ${i + 1} 종류`} value={p.kind} options={photoKinds} onChange={kind => setPhoto(p.id, { kind: kind!, in_report: kind !== '체형', exercise_name: kind === '운동 자세' ? p.exercise_name : null, angle: kind === '운동 자세' || kind === '체형' ? p.angle : null })} />
+            {(p.kind === '운동 자세' || p.kind === '체형') && <Chips label={`사진 ${i + 1} 각도`} value={p.angle} options={angles} clearable onChange={angle => setPhoto(p.id, { angle })} />}
+            {p.kind === '운동 자세' && <select aria-label={`사진 ${i + 1} 종목`} value={p.exercise_name ?? ''} onChange={e => setPhoto(p.id, { exercise_name: e.target.value || null })}><option value="">종목 선택 (선택)</option>{[...new Set([...fields.exercises.map(e => e.name.trim()), p.exercise_name ?? ''])].filter(Boolean).map(n => <option key={n}>{n}</option>)}</select>}
+            <CheckLabel checked={p.in_report} onChange={in_report => setPhoto(p.id, { in_report })}>카톡 리포트에 넣기</CheckLabel></div></details>
             <button type="button" className="icon-button" aria-label={`사진 ${i + 1} 삭제`} onClick={() => dropPhoto(p)}><Trash2 size={18} /></button></div>
-          {(p.kind === '운동 자세' || p.kind === '체형') && <Chips label={`사진 ${i + 1} 각도`} value={p.angle} options={angles} clearable onChange={angle => setPhoto(p.id, { angle })} />}
-          {p.kind === '운동 자세' && <select aria-label={`사진 ${i + 1} 종목`} value={p.exercise_name ?? ''} onChange={e => setPhoto(p.id, { exercise_name: e.target.value || null })}><option value="">종목 선택 (선택)</option>{[...new Set([...fields.exercises.map(e => e.name.trim()), p.exercise_name ?? ''])].filter(Boolean).map(n => <option key={n}>{n}</option>)}</select>}
-          <textarea aria-label={`사진 ${i + 1} 피드백`} rows={2} maxLength={4000} placeholder="피드백 (예: 무릎 위치 주의)" value={p.feedback ?? ''} onChange={e => setPhoto(p.id, { feedback: e.target.value })} />
-          <CheckLabel checked={p.in_report} onChange={in_report => setPhoto(p.id, { in_report })}>카톡 리포트에 넣기</CheckLabel>
         </article>)}
         <div className="actions"><label className="secondary grow"><Camera size={17} />{reading ? '사진 읽는 중…' : '사진 추가'}<input type="file" accept="image/*" multiple className="sr-only" disabled={reading} onChange={e => addPhotos(e, '운동 자세')} /></label>
           {bodyPhotoDay && <label className="secondary grow"><Camera size={17} />체형 사진 추가<input type="file" accept="image/*" multiple className="sr-only" disabled={reading} onChange={e => addPhotos(e, '체형')} /></label>}</div>
@@ -179,22 +199,18 @@ function Editor({ busy, run, member, session, info, date }: Shared & { member: M
 
     <section className="panel stack">
       <label>트레이너 메모<textarea rows={3} maxLength={4000} {...input('trainer_memo')} /></label>
-      {done && <label>다음 수업까지 과제<textarea rows={2} maxLength={4000} {...input('homework')} /></label>}
+      {done && <label>식단 피드백<textarea rows={4} maxLength={4000} placeholder={'아침:\n점심:\n저녁:'} {...input('diet_memo')} /></label>}
     </section>
 
-    {done && <details className="panel more" open={[...Object.keys(numberFields) as NumberKey[], 'diet_memo', 'pain', 'intensity'].some(k => fields[k as NumberKey]) || !!fields.condition}><summary>해당하는 날만 입력</summary><div className="stack">
-      <div className="three">{numberInput('weight', '체중 (kg)')}{numberInput('body_fat', '체지방 (%)')}{numberInput('muscle', '골격근 (kg)')}</div>
-      <p className="muted small">비워 두면 리포트에 지난 측정값이 표시됩니다.</p>
-      <div className="three">{numberInput('calories', '칼로리')}{numberInput('duration_min', '시간 (분)')}{numberInput('avg_heart_rate', '평균 심박수')}</div>
-      <div><p className="field-label">강도</p><Chips label="강도" clearable value={fields.intensity} options={['하', '중하', '중', '중상', '상']} onChange={v => set({ intensity: v ?? '' })} /></div>
+    {done && <details className="panel more" open={!!fields.condition || !!fields.pain || !!fields.homework}><summary>리포트에 나오지 않는 기록 (선택)</summary><div className="stack">
       <div><p className="field-label">컨디션 (5가 가장 좋음)</p><Chips label="컨디션" clearable value={fields.condition} options={['1', '2', '3', '4', '5']} onChange={condition => set({ condition })} /></div>
       <label>통증·불편 부위<input maxLength={200} {...input('pain')} /></label>
-      <label>식단 피드백<textarea rows={3} maxLength={4000} {...input('diet_memo')} /></label>
+      <label>다음 수업까지 과제<textarea rows={2} maxLength={4000} {...input('homework')} /></label>
     </div></details>}
 
     <div className="save-bar"><button className="primary full" disabled={busy || reading}>{busy ? '저장 중…' : done ? '저장하고 리포트 만들기' : '노쇼로 저장'}</button></div>
 
-    <Modal open={askCopy} onClose={() => setAskCopy(false)} title="이미 입력한 운동이 있어요" description="지난 수업 운동을 어떻게 넣을까요?">
+    <Modal open={askCopy} onClose={() => setAskCopy(false)} title="이미 입력한 운동이 있어요" description="지난 수업 운동을 어떻게 넣을까요? 다른 칸은 비어 있는 곳만 채웁니다.">
       <ul className="small">{info.last_exercises.map((e, i) => <li key={i}>{e.name} {exerciseText(e)}</li>)}</ul>
       <div className="stack"><button type="button" className="primary" onClick={() => copyLast(fields.exercises.filter(e => !isBlank(e)))}>뒤에 붙이기</button><button type="button" className="secondary" onClick={() => copyLast([])}>덮어쓰기</button></div>
     </Modal>
