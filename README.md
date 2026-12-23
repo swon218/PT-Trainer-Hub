@@ -36,12 +36,12 @@
 
 1. `docs/hermes/01-install.md` 전체를 헤르메스 에이전트에게 보낸다.
 2. 에이전트가 멈추고 부탁하는 일(`.env` 입력, Funnel 승인)을 한다.
-3. 에이전트가 보고한 **Funnel 주소**를 적어 둔다. 휴대폰에서 Wi-Fi를 끄고 `주소/health`를 열어 `{"ok":true}`가 보이는지 확인한다.
+3. 에이전트가 보고한 **Funnel 주소**(`https://….ts.net/pt-api`)를 적어 둔다. 다른 서비스와 443 포트를 함께 쓰므로 `/pt-api`까지가 주소다. 휴대폰에서 Wi-Fi를 끄고 `주소/health`를 열어 `{"ok":true}`가 보이는지 확인한다.
 
 ### 4. Vercel
 
 1. Add New → Project → GitHub 저장소 선택 → **Root Directory를 `frontend`로** 지정(Framework는 Vite로 자동 인식).
-2. Environment Variables: `VITE_API_URL`(Funnel 주소, 끝에 `/` 없이), `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. 빌드할 때 들어가는 값이라 나중에 바꾸면 다시 배포해야 한다.
+2. Environment Variables: `VITE_API_URL`(Funnel 주소, `/pt-api`까지 넣고 끝에 `/` 없이), `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. 빌드할 때 들어가는 값이라 나중에 바꾸면 다시 배포해야 한다.
 3. Deploy 후 나온 주소(`https://….vercel.app`)를 적어 둔다.
 
 ### 5. 서로 연결

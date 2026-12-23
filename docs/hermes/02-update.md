@@ -6,7 +6,7 @@ GitHub `main` 브랜치의 최신 코드를 이 VPS의 PT 앱 백엔드에 반�
 
 - 저장소: `/opt/pt-app`에 이미 받아 둔 저장소의 `origin`, 브랜치 `main`
 - 설치 위치: `/opt/pt-app/backend`, 실행 계정 `ptapp`
-- systemd 서비스: `pt-app`, 내부 주소 `http://127.0.0.1:8010`
+- systemd 서비스: `pt-app`, 내부 주소 `http://127.0.0.1:8030`
 
 ## 지켜야 할 것
 
@@ -32,8 +32,8 @@ sudo -u ptapp backend/.venv/bin/pip install -q -r backend/requirements.txt
 sudo systemctl restart pt-app
 sleep 3
 systemctl is-active pt-app
-curl -s http://127.0.0.1:8010/health      # {"ok":true}
-tailscale funnel status                   # 127.0.0.1:8010이 그대로 열려 있는지
+curl -s http://127.0.0.1:8030/health      # {"ok":true}
+sudo tailscale funnel status              # /pt-api → 127.0.0.1:8030이 그대로 있는지
 ```
 
 ## 보고할 내용
@@ -48,7 +48,7 @@ tailscale funnel status                   # 127.0.0.1:8010이 그대로 열려 �
 cd /opt/pt-app
 sudo -u ptapp git reset --keep "$BEFORE"
 sudo -u ptapp backend/.venv/bin/pip install -q -r backend/requirements.txt
-sudo systemctl restart pt-app && sleep 3 && curl -s http://127.0.0.1:8010/health
+sudo systemctl restart pt-app && sleep 3 && curl -s http://127.0.0.1:8030/health
 ```
 
 서비스를 아예 멈추려면 `sudo systemctl stop pt-app`, 다시 켜려면 `sudo systemctl start pt-app`.
