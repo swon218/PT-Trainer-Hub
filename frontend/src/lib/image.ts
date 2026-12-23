@@ -1,11 +1,11 @@
-/** 긴 변 1600px 이하 JPEG로 줄인다. 사진의 회전 정보는 브라우저가 그릴 때 반영한다. */
-export async function shrink(file: Blob): Promise<Blob> {
+/** 긴 변이 max(px) 이하인 JPEG로 줄인다. 사진의 회전 정보는 브라우저가 그릴 때 반영한다. */
+export async function shrink(file: Blob, max = 1600): Promise<Blob> {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
     image.src = url;
     await image.decode().catch(() => { throw new Error('사진을 읽을 수 없습니다. JPG나 PNG 사진을 선택해 주세요.'); });
-    const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+    const scale = Math.min(1, max / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(image.naturalWidth * scale);
     canvas.height = Math.round(image.naturalHeight * scale);

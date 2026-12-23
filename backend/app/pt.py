@@ -81,6 +81,10 @@ class PhotoIn(Input):
     in_report: bool = True
 
 
+class InbodyIn(Input):
+    measured_on: date
+
+
 # ---- 회차 ----
 
 def packages(s: Store, member_id: str | None = None) -> list[dict]:
@@ -135,7 +139,8 @@ def member_pt(id: UUID, s: Trainer):
     # 운동과 사진을 먼저 읽는다. 읽는 사이에 새 수업이 저장돼도 모든 행의 수업이 아래 목록에 있다.
     exercises = s.rows("session_exercises", "session_id," + EXERCISE_COLS, ("position", "id"), mine)
     photos = s.rows("session_photos", "id,session_id,path,kind,exercise_name,angle", ("position", "id"), mine)
-    urls = signed_urls(s, [p["path"] for p in photos])
+    inbody = s.rows("inbody_photos", "id,measured_on,path", ("-measured_on", "-created_at", "id"), mine)
+    urls = signed_urls(s, [p["path"] for p in photos + inbody])
     sessions = s.rows(
         "pt_sessions",
         "id,package_id,session_no,session_date,status,weight,body_fat,muscle,shared_at,trainer_memo",
@@ -150,7 +155,9 @@ def member_pt(id: UUID, s: Trainer):
     for p in photos:
         p["url"] = urls.get(p.pop("path"))
         by_id[p.pop("session_id")]["photos"].append(p)
-    return {"packages": found, "sessions": sessions, "total_used": sum(p["used"] for p in found)}
+    for p in inbody:
+        p["url"] = urls.get(p.pop("path"))
+    return {"packages": found, "sessions": sessions, "inbody": inbody, "total_used": sum(p["used"] for p in found)}
 
 
 # ---- 수업 기록 ----
@@ -272,6 +279,22 @@ def read_image(file: UploadFile, magic: bytes) -> bytes:
     return data
 
 
+def upload_photo(s: Store, table: str, id: UUID, path: str, file: UploadFile, values: dict) -> None:
+    s.files.upload(path, read_image(file, b"\xff\xd8\xff"), {"content-type": "image/jpeg", "upsert": "true"})
+    try:
+        s.put(table, id, {**values, "path": path})
+    except Exception:
+        s.files.remove([path])  # DB에 없는 사진이 저장소에 남지 않게 한다
+        raise
+
+
+def remove_photo(s: Store, table: str, id: UUID) -> None:
+    photo = s.one(table, id)
+    if photo:  # 이미 지웠으면 재시도로 보고 넘어간다
+        s.files.remove([photo["path"]])
+        s.delete(table, "id", [str(id)])
+
+
 def check_consent(s: Store, member_id: str, kind: str) -> None:
     if kind == "체형" and not s.get("members", member_id)["photo_consent_at"]:
         raise HTTPException(403, "체형 사진은 회원의 사진 저장 동의를 받은 뒤 저장할 수 있습니다.")
@@ -282,13 +305,8 @@ def add_photo(id: UUID, photo_id: UUID, s: Trainer, file: Annotated[UploadFile, 
     photo = PhotoIn.model_validate_json(meta)
     session = s.get("pt_sessions", id)
     check_consent(s, session["member_id"], photo.kind)
-    path = f"{folder(s, session)}/{photo_id}.jpg"
-    s.files.upload(path, read_image(file, b"\xff\xd8\xff"), {"content-type": "image/jpeg", "upsert": "true"})
-    try:
-        s.put("session_photos", photo_id, {**photo.model_dump(), "session_id": str(id), "member_id": session["member_id"], "path": path})
-    except Exception:
-        s.files.remove([path])  # DB에 없는 사진이 저장소에 남지 않게 한다
-        raise
+    values = {**photo.model_dump(), "session_id": str(id), "member_id": session["member_id"]}
+    upload_photo(s, "session_photos", photo_id, f"{folder(s, session)}/{photo_id}.jpg", file, values)
 
 
 @router.put("/photos/{id}")
@@ -299,10 +317,25 @@ def edit_photo(id: UUID, body: PhotoIn, s: Trainer):
 
 @router.delete("/photos/{id}")
 def delete_photo(id: UUID, s: Trainer):
-    photo = s.one("session_photos", id)
-    if photo:  # 이미 지웠으면 재시도로 보고 넘어간다
-        s.files.remove([photo["path"]])
-        s.delete("session_photos", "id", [str(id)])
+    remove_photo(s, "session_photos", id)
+
+
+@router.post("/members/{id}/inbody/{photo_id}")
+def add_inbody(id: UUID, photo_id: UUID, s: Trainer, file: Annotated[UploadFile, File()], measured_on: Annotated[date, Form()]):
+    s.get("members", id)
+    values = {"member_id": str(id), "measured_on": measured_on.isoformat()}
+    upload_photo(s, "inbody_photos", photo_id, f"{s.trainer_id}/{id}/inbody/{photo_id}.jpg", file, values)
+
+
+@router.put("/inbody/{id}")
+def edit_inbody(id: UUID, body: InbodyIn, s: Trainer):
+    if not s.update("inbody_photos", id, body.model_dump(mode="json")):
+        not_found()
+
+
+@router.delete("/inbody/{id}")
+def delete_inbody(id: UUID, s: Trainer):
+    remove_photo(s, "inbody_photos", id)
 
 
 @router.put("/sessions/{id}/report")
@@ -318,7 +351,8 @@ def delete_member_files(s: Store, member_ids: list[str]) -> None:
     paths: list[str] = []
     for i in range(0, len(member_ids), 100):
         part = lambda q: q.in_("member_id", member_ids[i : i + 100])
-        paths += [r["path"] for r in s.rows("session_photos", "id,path", where=part)]
+        for table in ("session_photos", "inbody_photos"):
+            paths += [r["path"] for r in s.rows(table, "id,path", where=part)]
         # report_path는 수업을 고치면 비워지지만 파일은 남아 있으므로 모든 수업의 report.png를 지운다.
         paths += [f"{folder(s, r)}/report.png" for r in s.rows("pt_sessions", "id,member_id", where=part)]
     for i in range(0, len(paths), 500):

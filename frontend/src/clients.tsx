@@ -5,6 +5,7 @@ import { api } from './lib/api.ts';
 import { clientSorts, displayPhone, matches, type Member, type State } from './lib/domain.ts';
 import { exerciseText, LOW, parseNumber, reportDate, today, type Exercise, type Package, type Photo, type Progress, type SessionRow } from './lib/pt.ts';
 import { CheckLabel, Confirm, Empty, Modal, Pick, SearchBox, useNewId, type ConfirmRequest, type Run } from './ui';
+import Inbody, { type InbodyPhoto } from './inbody';
 import { MemberForm, memberInput, text, type Shared } from './members';
 
 const dot = (day: string) => day.replaceAll('-', '.');
@@ -101,7 +102,7 @@ function PackageForm({ memberId, value, busy, run, onDone }: { memberId: string;
 }
 
 type SessionResult = SessionRow & { exercises?: Exercise[]; photos?: Photo[] }; // 서버를 갱신하기 전에는 운동과 사진이 오지 않는다
-type Detail = { packages: Package[]; sessions: SessionResult[]; total_used: number };
+type Detail = { packages: Package[]; sessions: SessionResult[]; inbody?: InbodyPhoto[] /* 서버를 갱신하기 전에는 없다 */; total_used: number };
 export function MemberDetail({ state, member, busy, run }: Shared & { member: Member }) {
   const [detail, setDetail] = useState<Detail | null>(null), [error, setError] = useState(''), [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const [editing, setEditing] = useState(false), [pack, setPack] = useState<Package | 'new' | null>(null);
@@ -135,6 +136,7 @@ export function MemberDetail({ state, member, busy, run }: Shared & { member: Me
       {consent('ai_consent_at', 'AI 분석 동의', '동의한 날짜 기록이 지워집니다.')}
       {facts.length > 0 && <dl className="facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
     </section>
+    {detail?.inbody && <Inbody memberId={member.id} photos={[...detail.inbody, ...detail.sessions.flatMap(s => (s.photos ?? []).filter(p => p.kind === '인바디 결과지').map(p => ({ id: p.id, url: p.url, measured_on: s.session_date, session: s })))]} busy={busy} run={run} reload={load} />}
     {detail && <section className="panel"><h2>수업 기록</h2>
       <p className="muted small">{detail.sessions.length ? '회차를 누르면 사진과 메모까지 펼쳐지고, 오른쪽 화살표를 누르면 PT 리포트가 열립니다.' : '아직 기록이 없습니다. PT를 기록하면 1회차부터 여기에 쌓입니다.'}</p>
       {detail.packages.map((p, i) => {

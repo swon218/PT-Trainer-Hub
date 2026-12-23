@@ -195,6 +195,32 @@ def test_photos_consent_and_report(api, local):
     assert files() == []
 
 
+def inbody(api, member_id, day, status=200, id=None, data=JPEG):
+    id = id or str(uuid4())
+    api("POST", f"/members/{member_id}/inbody/{id}", status=status, files={"file": ("a.jpg", data, "image/jpeg")}, data={"measured_on": day})
+    return id
+
+
+def test_inbody_photos_without_any_session(api, local):
+    m = api.member()
+    listed = lambda: [(p["id"], p["measured_on"]) for p in api("GET", f"/members/{m}/pt")["inbody"]]
+    old, new = inbody(api, m, "2026-01-01"), inbody(api, m, "2026-03-01")
+    inbody(api, m, "2026-03-01", id=new)  # 재시도해도 한 장
+    assert listed() == [(new, "2026-03-01"), (old, "2026-01-01")]
+    [first, _] = api("GET", f"/members/{m}/pt")["inbody"]
+    assert first["url"] and "path" not in first
+    api("PUT", f"/inbody/{old}", {"measured_on": "2026-04-01"})
+    assert listed()[0] == (old, "2026-04-01")
+    inbody(api, m, "", 400)
+    inbody(api, m, "2026-01-01", 400, data=b"<svg>")
+    api("DELETE", f"/inbody/{new}")
+    api("DELETE", f"/inbody/{new}")
+    files = lambda: [f.stem for f in local.files_dir.rglob("*") if f.is_file() and m in str(f)]
+    assert listed() == [(old, "2026-04-01")] and files() == [old]
+    api("POST", "/members/delete", {"ids": [m]})
+    assert files() == []
+
+
 # ---- 소유자 분리 ----
 
 def test_other_trainer_cannot_touch_anything(api, new_trainer):
@@ -220,6 +246,14 @@ def test_other_trainer_cannot_touch_anything(api, new_trainer):
     other("DELETE", f"/appointments/{a}")
     assert other("GET", "/dashboard?today=2026-03-10")["appointments"] == []
     assert api("GET", "/dashboard?today=2026-03-10")["appointments"][0]["day"] == "2026-03-10"
+
+    scan = inbody(api, m, "2026-01-01")
+    inbody(other, m, "2026-01-01", 404)
+    inbody(other, mine, "2026-01-01", 409, id=scan)
+    other("PUT", f"/inbody/{scan}", {"measured_on": "2026-02-02"}, 404)
+    other("DELETE", f"/inbody/{scan}")
+    assert other("GET", f"/members/{mine}/pt")["inbody"] == []
+    assert api("GET", f"/members/{m}/pt")["inbody"][0]["measured_on"] == "2026-01-01"
 
     other("GET", f"/members/{m}/pt", status=404)
     other("GET", f"/members/{m}/form", status=404)
@@ -265,7 +299,7 @@ def test_signup_name_becomes_trainer_name(new_trainer):
 
 
 def test_public_key_reads_nothing_and_migration_is_repeatable(local):
-    for table in ("members", "appointments", "pt_sessions", "session_photos", "package_progress"):
+    for table in ("members", "appointments", "pt_sessions", "session_photos", "inbody_photos", "package_progress"):
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             local.rest("GET", table, [], "", None, "anon")
     for file in sorted(MIGRATIONS.glob("*.sql")):
