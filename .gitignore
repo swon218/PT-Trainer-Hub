@@ -1,0 +1,12 @@
+PT_Project/
+.env*
+!.env.example
+!.env.localtest
+node_modules/
+dist/
+__pycache__/
+.pytest_cache/
+.venv/
+.dev-data/
+.vercel/
+.claude/
