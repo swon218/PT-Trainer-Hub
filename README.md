@@ -30,13 +30,12 @@
 
 ### 2. GitHub
 
-1. github.com에서 **Private** 저장소를 README 없이 만든다.
-2. 이 폴더에서 커밋한 뒤 `git remote add origin 주소`, `git push -u origin main`.
+공개 저장소 https://github.com/swon218/PT-Trainer-Hub 의 `main` 브랜치를 쓴다. 누구나 볼 수 있으므로 키, 실제 회원 정보, 회원이 나온 화면 캡처를 올리지 않는다. 키를 실수로 올렸다면 파일을 지우는 것으로 끝내지 말고 바로 새 키로 교체한다.
 
 ### 3. VPS
 
-1. `docs/hermes/01-install.md`에서 저장소 주소 한 곳을 채워 헤르메스 에이전트에게 전체를 보낸다.
-2. 에이전트가 멈추고 부탁하는 일(배포 키 등록, `.env` 입력, Funnel 승인)을 한다.
+1. `docs/hermes/01-install.md` 전체를 헤르메스 에이전트에게 보낸다.
+2. 에이전트가 멈추고 부탁하는 일(`.env` 입력, Funnel 승인)을 한다.
 3. 에이전트가 보고한 **Funnel 주소**를 적어 둔다. 휴대폰에서 Wi-Fi를 끄고 `주소/health`를 열어 `{"ok":true}`가 보이는지 확인한다.
 
 ### 4. Vercel

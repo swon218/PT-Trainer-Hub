@@ -1,12 +1,10 @@
 # [작업 요청 1] PT 앱 백엔드 최초 설치
 
-> 사용자가 보내기 전에 할 일: 아래 `저장소` 줄의 `<GitHub_SSH_주소>`를 실제 주소(예: `git@github.com:아이디/저장소.git`)로 바꾼다. 이 문서에서 바꿀 곳은 그 한 곳뿐이다.
-
 ## 목적
 
 헬스 트레이너용 웹앱의 백엔드(FastAPI)를 이 VPS(Ubuntu 22.04)에 설치하고, Tailscale Funnel로 공개 HTTPS 주소를 연다. 화면(프론트)은 Vercel에, DB·로그인·파일은 Supabase에 있으므로 이 서버에는 API 프로세스 하나만 둔다.
 
-- 저장소: `<GitHub_SSH_주소>`
+- 저장소: `https://github.com/swon218/PT-Trainer-Hub.git` (공개 저장소라 인증이 필요 없다)
 - 브랜치: `main`
 - 설치 위치: `/opt/pt-app` (백엔드는 `/opt/pt-app/backend`)
 - 실행 계정: `ptapp` (홈 `/var/lib/ptapp`, 로그인 불가)
@@ -33,30 +31,19 @@ tailscale serve status ; tailscale funnel status   # 이미 쓰고 있는 공개
 
 첫 줄에서 아무것도 나오지 않거나 "없음"으로 나와야 다음으로 간다. Tailscale이 없거나 로그인되어 있지 않으면 멈추고 보고한다.
 
-## 2단계. 계정과 배포 키
+## 2단계. 계정
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git python3-venv
 sudo useradd --system --create-home --home-dir /var/lib/ptapp --shell /usr/sbin/nologin ptapp
-sudo -u ptapp mkdir -m 700 -p /var/lib/ptapp/.ssh
-sudo -u ptapp ssh-keygen -t ed25519 -N '' -C 'pt-app-vps' -f /var/lib/ptapp/.ssh/pt_deploy
-sudo cat /var/lib/ptapp/.ssh/pt_deploy.pub
 ```
-
-**사용자를 기다림 ①** — 마지막 명령이 출력한 공개 키(`ssh-ed25519 …` 한 줄, `.pub` 파일만)를 보고하고 다음을 안내한다.
-"GitHub 저장소 → Settings → Deploy keys → Add deploy key에 이 키를 붙여 넣고, Allow write access는 끈 채 저장해 주세요."
 
 ## 3단계. 저장소 받기와 파이썬 환경
 
-`REPO`에는 위 `저장소` 주소를 넣는다.
-
 ```bash
 cd /tmp   # ptapp 계정이 읽을 수 있는 위치에서 실행
-REPO='<위의 저장소 주소>'
 sudo install -d -o ptapp -g ptapp /opt/pt-app
-sudo -u ptapp git clone --branch main \
-  -c core.sshCommand='ssh -i /var/lib/ptapp/.ssh/pt_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new' \
-  "$REPO" /opt/pt-app
+sudo -u ptapp git clone --branch main https://github.com/swon218/PT-Trainer-Hub.git /opt/pt-app
 cd /opt/pt-app/backend
 sudo -u ptapp python3 -m venv .venv
 sudo -u ptapp .venv/bin/pip install -r requirements.txt
@@ -64,7 +51,7 @@ sudo -u ptapp cp -n .env.example .env
 sudo chmod 600 .env
 ```
 
-**사용자를 기다림 ②** — 다음을 안내한다.
+**사용자를 기다림 ①** — 다음을 안내한다.
 "VPS에서 `sudo nano /opt/pt-app/backend/.env`를 열어 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_ORIGINS` 세 값을 넣고 저장해 주세요. Vercel 주소가 아직 없으면 `ALLOWED_ORIGINS`는 그대로 두고 나중에 바꿔도 됩니다. 값은 저에게 보내지 마세요."
 
 ## 4단계. 서비스 등록
@@ -122,7 +109,7 @@ sudo tailscale funnel --bg --https=$PORT http://127.0.0.1:8010
 tailscale funnel status
 ```
 
-처음이면 승인 링크가 나올 수 있다. 그때는 **사용자를 기다림 ③** — 링크를 그대로 보고하고 "Tailscale 관리자 계정으로 열어 Funnel과 HTTPS를 승인해 주세요"라고 안내한 뒤, 승인되면 명령을 다시 실행한다.
+처음이면 승인 링크가 나올 수 있다. 그때는 **사용자를 기다림 ②** — 링크를 그대로 보고하고 "Tailscale 관리자 계정으로 열어 Funnel과 HTTPS를 승인해 주세요"라고 안내한 뒤, 승인되면 명령을 다시 실행한다.
 
 `--bg`로 켠 Funnel은 재부팅 뒤에도 자동으로 다시 열린다. 새 주소의 DNS가 퍼지는 데 최대 10분쯤 걸릴 수 있다.
 
@@ -149,6 +136,6 @@ tailscale funnel status
 sudo tailscale funnel --https=$PORT off
 sudo systemctl disable --now pt-app
 sudo rm /etc/systemd/system/pt-app.service && sudo systemctl daemon-reload
-# 아래는 파일까지 지울 때만. .env와 배포 키도 함께 사라진다. 사용자 확인을 받고 실행한다.
+# 아래는 파일까지 지울 때만. .env도 함께 사라진다. 사용자 확인을 받고 실행한다.
 sudo rm -rf /opt/pt-app && sudo userdel --remove ptapp
 ```
