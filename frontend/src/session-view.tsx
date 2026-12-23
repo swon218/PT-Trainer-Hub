@@ -13,8 +13,10 @@ import ReportCard from './report-card';
 async function download(url: string) {
   const r = await fetch(url).catch(() => null);
   if (!r?.ok) throw new Error('사진을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
-  return r.blob();
+  return r;
 }
+// 이보다 먼저 만든 이미지에는 회원에게 보이지 않아야 할 회차 문구가 있어 다시 만든다.
+const PROGRESS_REMOVED = Date.parse('2026-12-24T00:00:00+09:00');
 
 /** 저장된 수업 한 건: 리포트 이미지를 미리 만들어 두고, 공유 단추는 준비된 이미지만 넘긴다. */
 export default function SessionView({ id, state, run }: { id: string; state: State; run: Run }) {
@@ -33,10 +35,11 @@ export default function SessionView({ id, state, run }: { id: string; state: Sta
       const s = await api<Session>('GET', '/sessions/' + id);
       if (stale()) return;
       setSession(s);
+      const saved = s.report_url && !remake ? await download(s.report_url) : null;
       let blob: Blob;
-      if (s.report_url && !remake) blob = await download(s.report_url);
+      if (saved && Date.parse(saved.headers.get('last-modified') ?? '') >= PROGRESS_REMOVED) blob = await saved.blob();
       else {
-        await Promise.all(s.photos.filter(p => p.in_report).map(async p => { urls[p.id] = URL.createObjectURL(await download(p.url)); }));
+        await Promise.all(s.photos.filter(p => p.in_report).map(async p => { urls[p.id] = URL.createObjectURL(await (await download(p.url)).blob()); }));
         if (stale()) return;
         flushSync(() => setCard(urls));
         blob = await toBlob(await html2canvas(cardRef.current!, { scale: 2, backgroundColor: '#f2efea', logging: false }), 'image/png');
@@ -63,7 +66,7 @@ export default function SessionView({ id, state, run }: { id: string; state: Sta
   function share() {
     const files = [image!.file];
     if (!navigator.canShare?.({ files })) { savePng(); toast.info('이 기기는 바로 공유할 수 없어 PNG로 저장했습니다. 카카오톡 창에 이미지를 첨부해 주세요.'); return; }
-    navigator.share({ title: `${name} 회원님 PT 리포트`, text: `[${name} 회원님] 오늘의 PT 리포트 카드입니다.`, files }).then(
+    navigator.share({ title: `${name} 회원님 PT 리포트`, text: `${name}회원님 금일 PT 리포트 입니다!`, files }).then(
       () => run(async () => { await api('POST', `/sessions/${id}/shared`); setSession(s => s && { ...s, shared_at: new Date().toISOString() }); }),
       e => { if (e.name !== 'AbortError') toast.error('공유 창을 열지 못했습니다. PNG로 저장한 뒤 보내 주세요.'); });
   }

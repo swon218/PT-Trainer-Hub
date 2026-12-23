@@ -1,11 +1,11 @@
 import type { CSSProperties, Ref } from 'react';
-import { exerciseText, measure, progressText, reportDate, type Session } from './lib/pt.ts';
+import { exerciseText, measure, reportDate, type Session } from './lib/pt.ts';
 
 const box: CSSProperties = { backgroundColor: '#ffffff', borderRadius: '10px', padding: '12px', marginBottom: '10px', fontSize: '12px', color: '#444' };
 const title: CSSProperties = { fontWeight: 'bold', marginBottom: '4px', color: '#111' };
 const lines: CSSProperties = { color: '#555', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' };
 
-/** 이미지로 바뀌어 회원에게 가는 카드. 트레이너가 쓰던 디자인을 유지한다. 화면 크기와 상관없이 폭은 400px. */
+/** 이미지로 바뀌어 회원에게 가는 카드. 트레이너가 쓰던 디자인을 유지한다. 회차와 잔여 횟수는 트레이너만 보므로 넣지 않는다. 화면 크기와 상관없이 폭은 400px. */
 export default function ReportCard({ ref, session: s, memberName, trainerName, targetWeight, photoUrls }: { ref: Ref<HTMLDivElement>; session: Session; memberName: string; trainerName: string; targetWeight: number | null; photoUrls: Record<string, string> }) {
   const body = ([['weight', '체중', 'kg'], ['body_fat', '체지방', '%'], ['muscle', '골격근', 'kg']] as const).map(([key, label, unit]) => ({ ...measure(s, key), key, label, unit })).filter(m => m.value !== null);
   const summary = [s.calories !== null && `🔥 ${s.calories} kcal`, s.duration_min !== null && `🕒 ${s.duration_min}분`, s.avg_heart_rate !== null && `❤️ ${s.avg_heart_rate} bpm`, s.intensity && `📊 ${s.intensity}`].filter(Boolean);
@@ -14,7 +14,6 @@ export default function ReportCard({ ref, session: s, memberName, trainerName, t
     <div style={{ marginBottom: '12px' }}>
       <div style={{ fontSize: '16px', fontWeight: 800 }}>🏋️‍♂️ {memberName} 회원님 PT 리포트</div>
       <div style={{ fontSize: '11px', color: '#666' }}>{reportDate(s.session_date)} | {trainerName} 트레이너</div>
-      <div style={{ fontSize: '13px', fontWeight: 800, color: '#b45309', marginTop: '4px' }}>{progressText(s.session_no, s.package.total_sessions)}</div>
     </div>
     {body.length > 0 && <div style={box}><div style={title}>📊 현재 신체 기록표</div>{body.map(m => <div key={m.key}>{m.label} <strong>{m.value}{m.unit}</strong>{m.key === 'weight' && targetWeight !== null && ` (목표 ${targetWeight}kg)`}{m.old && <span style={{ color: '#999' }}> · 지난 측정</span>}</div>)}</div>}
     {summary.length > 0 && <div style={box}><div style={title}>🔥 오늘의 운동 요약</div><div>{summary.join(' | ')}</div></div>}
