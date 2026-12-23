@@ -14,6 +14,15 @@ export function normalizePhone(value:string){const clean=value.replace(/[\s().-]
 export function displayPhone(value:string){return value.replace(/^(\d{3})(\d{3,4})(\d{4})$/,'$1-$2-$3');}
 // 숫자만 적었을 때만 번호를 찾는다. '회원1'의 1로 번호까지 찾으면 거의 모두가 걸린다.
 export const matches = (person: { name: string; phone: string }, query: string) => person.name.includes(query.trim()) || (/^[\d\s-]*\d[\d\s-]*$/.test(query) && person.phone.includes(query.replace(/\D/g, '')));
+const byName = (a: Member, b: Member) => a.name.localeCompare(b.name, 'ko');
+const registered = (m: Member) => m.pt?.registered_on ?? '';
+/** 회원관리 탭의 정렬. 값이 같으면 이름순 */
+export const clientSorts = {
+  name: { label: '이름순 (ㄱㄴㄷ)', compare: byName },
+  recent: { label: '최근 등록순', compare: (a: Member, b: Member) => registered(b).localeCompare(registered(a)) || byName(a, b) },
+  oldest: { label: '먼저 등록한 순', compare: (a: Member, b: Member) => registered(a).localeCompare(registered(b)) || byName(a, b) },
+  left: { label: '잔여 회차 적은 순', compare: (a: Member, b: Member) => (a.pt?.remaining_all ?? 0) - (b.pt?.remaining_all ?? 0) || byName(a, b) },
+};
 export type Platform='ios'|'android';
 export function smsUri(recipients:Recipient[],body:string,platform:Platform){
  const phones=[...new Set(recipients.map(r=>normalizePhone(r.phone)).filter((p):p is string=>!!p))];

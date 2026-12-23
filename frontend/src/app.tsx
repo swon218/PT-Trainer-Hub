@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { CalendarDays, ClipboardList, LoaderCircle, LogOut, MessageSquare, Settings, Users } from 'lucide-react';
+import { CalendarDays, ClipboardList, IdCard, LoaderCircle, LogOut, MessageSquare, Settings, Users } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
 import { api, expiredLink, supabase } from './lib/api.ts';
 import { clearDrafts } from './lib/draft.ts';
@@ -10,7 +10,8 @@ import Dashboard from './dashboard';
 import DesktopDashboard from './desktop-dashboard';
 import Groups from './groups';
 import Messaging from './messaging';
-import { MemberDetail, MemberList, ReportMembers } from './members';
+import { ClientList, MemberDetail, ReportMembers } from './clients';
+import { MemberList } from './members';
 import SessionForm from './session-form';
 import SessionView from './session-view';
 
@@ -18,6 +19,7 @@ const tabs = [
   { path: 'dashboard', label: '대시보드', icon: CalendarDays },
   { path: 'members', label: '회원', icon: Users },
   { path: 'messages', label: '문자', icon: MessageSquare },
+  { path: 'manage', label: '회원관리', icon: IdCard },
   { path: 'report', label: 'PT 리포트', icon: ClipboardList },
   { path: 'settings', label: '설정', icon: Settings },
 ];
@@ -58,12 +60,14 @@ function Workspace() {
   const member = state.members.find(m => m.id === id);
   // 입력 화면에서는 하단 탭을 숨긴다. 잘못 눌러 고른 사진을 잃지 않게 하기 위해서다.
   const writing = (page === 'members' && sub === 'new') || (page === 'sessions' && sub === 'edit');
-  const tab = page === 'sessions' ? 'members' : tabs.some(t => t.path === page) ? page : 'dashboard';
+  // 회원 한 명의 화면(#/members/id)과 수업 화면은 회원관리에 속한다.
+  const tab = page === 'sessions' || (page === 'members' && id) ? 'manage' : tabs.some(t => t.path === page) ? page : 'dashboard';
   let content;
   if (page === 'sessions' && id) content = sub === 'edit' ? <SessionForm key={id} {...shared} sessionId={id} /> : <SessionView key={id} {...shared} id={id} />;
-  else if (tab === 'members' && id) content = member ? sub === 'new' ? <SessionForm key={id + date} {...shared} memberId={id} date={/^\d{4}-\d\d-\d\d$/.test(date) ? date : undefined} /> : <MemberDetail key={id} {...shared} member={member} /> : <p className="notice">회원을 찾을 수 없습니다. <a href="#/members">회원 목록으로</a></p>;
+  else if (page === 'members' && id) content = member ? sub === 'new' ? <SessionForm key={id + date} {...shared} memberId={id} date={/^\d{4}-\d\d-\d\d$/.test(date) ? date : undefined} /> : <MemberDetail key={id} {...shared} member={member} /> : <p className="notice">회원을 찾을 수 없습니다. <a href="#/manage">회원관리로</a></p>;
   else if (tab === 'dashboard') content = desktop ? <DesktopDashboard {...shared} /> : <Dashboard {...shared} />;
   else if (tab === 'members') content = <MemberList {...shared} />;
+  else if (tab === 'manage') content = <ClientList {...shared} />;
   else if (tab === 'report') content = <ReportMembers state={state} />;
   else if (tab === 'settings') content = <SettingsPage {...shared} />;
   return <>

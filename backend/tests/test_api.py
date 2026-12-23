@@ -26,7 +26,9 @@ def member_state(api, id):
 
 def test_session_number_counts_prior_sessions_and_no_show(api):
     m = api.member(total=30, prior=6)
-    assert member_state(api, m)["pt"] == {"total": 30, "used": 6, "remaining": 24, "remaining_all": 24, "expires_on": None, "last_date": None}
+    before = member_state(api, m)["pt"]
+    assert before.pop("registered_on")  # 결제일이 없으면 등록한 날
+    assert before == {"total": 30, "used": 6, "remaining": 24, "remaining_all": 24, "expires_on": None, "last_date": None}
     _, first = api.session(m)
     assert first["session_no"] == 7
     no_show = api("PUT", f"/sessions/{uuid4()}", {"member_id": m, "session_date": "2026-01-03", "status": "no_show"})
@@ -46,6 +48,26 @@ def test_used_up_package_blocks_until_renewal(api):
     assert api.session(m)[1]["session_no"] == 1
     pt = api("GET", f"/members/{m}/pt")
     assert pt["total_used"] == 3 and len(pt["sessions"]) == 2
+
+
+def test_registered_on_is_first_payment(api):
+    m = api.member()
+    assert member_state(api, m)["pt"] is None
+    for day in ("2026-02-01", "2026-01-05"):
+        api("PUT", f"/packages/{uuid4()}", {"member_id": m, "total_sessions": 10, "paid_on": day})
+    assert member_state(api, m)["pt"]["registered_on"] == "2026-01-05"
+
+
+def test_member_pt_lists_results_of_every_session(api):
+    m = api.member(total=3)
+    first, _ = api.session(m, weight=70)
+    second, _ = api.session(m, session_date="2026-01-02", exercises=[{"name": "런지", "body_part": "하체"}, {"name": "플랭크", "body_part": "코어"}])
+    photo(api, first, exercise_name="스쿼트", angle="측면")
+    got = {s["id"]: s for s in api("GET", f"/members/{m}/pt")["sessions"]}
+    assert [e["name"] for e in got[first]["exercises"]] == ["스쿼트"] and got[first]["weight"] == 70
+    assert [e["name"] for e in got[second]["exercises"]] == ["런지", "플랭크"] and got[second]["photos"] == []
+    [p] = got[first]["photos"]
+    assert p["url"] and p["angle"] == "측면" and "path" not in p
 
 
 def test_early_renewal_uses_old_package_first(api):

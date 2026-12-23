@@ -110,6 +110,7 @@ def member_progress(s: Store) -> dict[str, dict]:
             "remaining_all": sum(p["remaining"] for p in found),
             "expires_on": now["expires_on"],
             "last_date": max((p["last_date"] for p in found if p["last_date"]), default=None),
+            "registered_on": min(p["paid_on"] or p["created_at"][:10] for p in found),
         }
     return result
 
@@ -129,13 +130,26 @@ def save_package(id: UUID, body: PackageIn, s: Trainer):
 @router.get("/members/{id}/pt")
 def member_pt(id: UUID, s: Trainer):
     s.get("members", id)
+    mine = lambda q: q.eq("member_id", str(id))
     found = packages(s, str(id))
+    # 운동과 사진을 먼저 읽는다. 읽는 사이에 새 수업이 저장돼도 모든 행의 수업이 아래 목록에 있다.
+    exercises = s.rows("session_exercises", "session_id," + EXERCISE_COLS, ("position", "id"), mine)
+    photos = s.rows("session_photos", "id,session_id,path,kind,exercise_name,angle", ("position", "id"), mine)
+    urls = signed_urls(s, [p["path"] for p in photos])
     sessions = s.rows(
         "pt_sessions",
         "id,package_id,session_no,session_date,status,weight,body_fat,muscle,shared_at,trainer_memo",
         ("-session_date", "-created_at", "id"),
-        lambda q: q.eq("member_id", str(id)),
+        mine,
     )
+    by_id = {x["id"]: x for x in sessions}
+    for x in sessions:
+        x["exercises"], x["photos"] = [], []
+    for e in exercises:
+        by_id[e.pop("session_id")]["exercises"].append(e)
+    for p in photos:
+        p["url"] = urls.get(p.pop("path"))
+        by_id[p.pop("session_id")]["photos"].append(p)
     return {"packages": found, "sessions": sessions, "total_used": sum(p["used"] for p in found)}
 
 
@@ -213,13 +227,20 @@ def save_session(id: UUID, body: SessionIn, s: Trainer):
     return {"session_no": number}
 
 
+def signed_urls(s: Store, paths: list[str]) -> dict[str, str]:
+    urls: dict[str, str] = {}
+    for i in range(0, len(paths), 500):
+        urls |= {x["path"]: x["signedURL"] for x in s.files.create_signed_urls(paths[i : i + 500], 3600)}
+    return urls
+
+
 @router.get("/sessions/{id}")
 def get_session(id: UUID, s: Trainer):
     session = s.get("pt_sessions", id)
     mine = lambda q: q.eq("session_id", str(id))
     photos = s.rows("session_photos", order=("position", "id"), where=mine)
     paths = [p["path"] for p in photos] + ([session["report_path"]] if session["report_path"] else [])
-    urls = {x["path"]: x["signedURL"] for x in s.files.create_signed_urls(paths, 3600)} if paths else {}
+    urls = signed_urls(s, paths)
     for p in photos:
         p["url"] = urls.get(p.pop("path"))
     return {

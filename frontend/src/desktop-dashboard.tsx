@@ -5,8 +5,8 @@ import { api } from './lib/api.ts';
 import { displayPhone, matches, type State } from './lib/domain.ts';
 import { addDays, careReasons, endTime, lanes, LOW, monday, reportDate, startMinute, today, type Appointment } from './lib/pt.ts';
 import { AppointmentForm, CARE_ROWS, removal, useDashboard, type Editing } from './dashboard';
-import { MemberForm } from './members';
-import { Confirm, Empty, Modal, SearchBox, type ConfirmRequest, type Run } from './ui';
+import { RegisterClients } from './clients';
+import { Confirm, Empty, SearchBox, type ConfirmRequest, type Run } from './ui';
 
 /** 오른쪽 칸에 보여 줄 것. 없으면 할 일 목록 */
 type Panel = { memberId: string; apptId?: string } | { editing: Editing };
@@ -41,7 +41,7 @@ export default function DesktopDashboard({ state, busy, run }: { state: State; b
   const missed = appointments.filter(a => kind(a) === 'missed');
   const next = left.find(a => a.day === day && startMinute(a) >= now), wait = next ? startMinute(next) - now : 0;
   const unknown = state.messages.flatMap(m => m.batches).filter(b => b.status === 'unknown').length;
-  const care = state.members.map(m => ({ m, reasons: careReasons(m.pt, day) }));
+  const care = state.members.filter(m => m.pt).map(m => ({ m, reasons: careReasons(m.pt, day) }));
   const caring = care.filter(x => x.reasons.length);
   const found = care.filter(x => (filter < 0 || x.reasons.some(filters[filter][1])) && matches(x.m, query));
 
@@ -96,9 +96,9 @@ export default function DesktopDashboard({ state, busy, run }: { state: State; b
         </section>
 
         <section className="panel" aria-label="회원 관리">
-          <div className="row-between"><h2>회원 {state.members.length}명</h2><div className="pc-search"><SearchBox value={query} onChange={setQuery} /><button className="secondary" onClick={() => setAdding(true)}>회원 추가</button></div></div>
+          <div className="row-between"><h2>PT 회원 {care.length}명</h2><div className="pc-search"><SearchBox value={query} onChange={setQuery} /><button className="secondary" onClick={() => setAdding(true)}>PT 회원 등록</button></div></div>
           <div className="chips pc-filters" role="group" aria-label="회원 필터">{[['전체', () => true] as const, ...filters].map(([label, test], i) => <button key={label} aria-pressed={filter === i - 1} onClick={() => setFilter(i - 1)}>{label} {i ? care.filter(x => x.reasons.some(test)).length : care.length}</button>)}</div>
-          {!found.length ? state.members.length ? <Empty title="조건에 맞는 회원이 없어요">검색어나 필터를 바꿔 주세요.</Empty> : <Empty title="아직 등록된 회원이 없어요">‘회원 추가’로 등록하면<br />일정을 잡을 수 있습니다.</Empty> : <div className="pc-scroll"><table className="pc-table">
+          {!found.length ? care.length ? <Empty title="조건에 맞는 회원이 없어요">검색어나 필터를 바꿔 주세요.</Empty> : <Empty title="아직 PT 회원이 없어요">‘PT 회원 등록’으로 회원 탭의 연락처에서<br />PT를 결제한 사람을 고르세요.</Empty> : <div className="pc-scroll"><table className="pc-table">
             <thead><tr><th scope="col">회원</th><th scope="col">PT 진행</th><th scope="col">만료일</th><th scope="col">마지막 수업</th><th scope="col">다음 수업</th><th scope="col">챙길 점</th></tr></thead>
             <tbody>{(all ? found : found.slice(0, ROWS)).map(({ m, reasons }) => {
               const pt = m.pt, low = !!pt && pt.remaining_all <= LOW, a = upcoming.get(m.id)?.[0];
@@ -138,7 +138,7 @@ export default function DesktopDashboard({ state, busy, run }: { state: State; b
         </>}
       </aside>
     </div>
-    <Modal open={adding} onClose={() => !busy && setAdding(false)} title="회원 추가" description="이름과 전화번호 외에는 나중에 채워도 됩니다."><MemberForm state={state} member={null} busy={busy} run={run} onDone={() => setAdding(false)} /></Modal>
+    <RegisterClients open={adding} onClose={() => setAdding(false)} state={state} busy={busy} run={run} />
     <Confirm request={confirm} onClose={() => setConfirm(null)} busy={busy} run={async work => { const ok = await run(work); if (ok && panel && 'editing' in panel) setPanel(null); return ok; }} />
   </>;
 }

@@ -1,4 +1,4 @@
-export type Progress = { total: number; used: number; remaining: number; remaining_all: number; expires_on: string | null; last_date: string | null };
+export type Progress = { total: number; used: number; remaining: number; remaining_all: number; expires_on: string | null; last_date: string | null; registered_on?: string /* 서버를 갱신하기 전에는 없다 */ };
 export type Package = {
   id: string; member_id: string; total_sessions: number; prior_sessions: number; used: number; remaining: number;
   paid_on: string | null; price: number | null; expires_on: string | null; memo: string | null;

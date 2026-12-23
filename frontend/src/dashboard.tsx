@@ -97,11 +97,12 @@ export function AppointmentForm({ day, time, memberId, value, members, appointme
   const [form, setForm] = useState<Body>(() => ({ member_id: value?.member_id ?? memberId ?? '', day, start_time: value?.start_time.slice(0, 5) ?? time ?? '', duration_min: value?.duration_min ?? appointments.at(-1)?.duration_min ?? 50, memo: value?.memo ?? '' }));
   const set = (values: Partial<Body>) => setForm(f => ({ ...f, ...values }));
   const member = members.find(m => m.id === form.member_id);
-  const found = members.filter(m => matches(m, query));
+  // 연락처만 있는 사람이 많으므로 PT 회원을 먼저 보여 주고, 나머지는 검색하면 나온다.
+  const found = members.filter(m => (m.pt || query.trim()) && matches(m, query));
   const clash = form.start_time ? appointments.filter(a => a.id !== id && overlaps(a, form)) : [];
   return <form className="stack" onSubmit={e => { e.preventDefault(); if (!member) toast.error('회원을 선택해 주세요.'); else onSave(id, { ...form, memo: form.memo?.trim() || null }); }}>
     {member ? <div className="row-between"><span><strong className="big">{member.name}</strong> <span className="muted small">{member.pt ? `잔여 ${member.pt.remaining_all}회` : 'PT 묶음 없음'}</span></span><button type="button" className="text-button" onClick={() => set({ member_id: '' })}>회원 바꾸기</button></div>
-      : <div className="stack"><SearchBox value={query} onChange={setQuery} /><div className="member-picker" role="group" aria-label="회원 선택">{found.slice(0, 50).map(m => <button type="button" className="pick-row" key={m.id} onClick={() => set({ member_id: m.id })}><strong>{m.name}</strong><span className="muted small">{m.pt ? `잔여 ${m.pt.remaining_all}회` : 'PT 묶음 없음'}</span></button>)}{!found.length && <p className="muted small">검색 결과가 없어요.</p>}{found.length > 50 && <p className="muted small">이름을 검색하면 나머지 {found.length - 50}명도 볼 수 있습니다.</p>}</div></div>}
+      : <div className="stack"><SearchBox value={query} onChange={setQuery} /><div className="member-picker" role="group" aria-label="회원 선택">{found.slice(0, 50).map(m => <button type="button" className="pick-row" key={m.id} onClick={() => set({ member_id: m.id })}><strong>{m.name}</strong><span className="muted small">{m.pt ? `잔여 ${m.pt.remaining_all}회` : 'PT 묶음 없음'}</span></button>)}{!found.length && <p className="muted small">{query.trim() ? '검색 결과가 없어요.' : 'PT 회원이 없습니다. 이름을 검색하면 다른 회원도 고를 수 있습니다.'}</p>}{found.length > 50 && <p className="muted small">이름을 검색하면 나머지 {found.length - 50}명도 볼 수 있습니다.</p>}</div></div>}
     <label>날짜<input type="date" required value={form.day} onChange={e => set({ day: e.target.value })} /></label>
     <div className="two"><label>시작 시간<input type="time" required value={form.start_time} onChange={e => set({ start_time: e.target.value })} /></label>
       <label>수업 시간<select value={form.duration_min} onChange={e => set({ duration_min: Number(e.target.value) })}>{durations.map(n => <option key={n} value={n}>{n}분</option>)}</select></label></div>

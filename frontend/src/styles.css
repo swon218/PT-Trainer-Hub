@@ -4,7 +4,7 @@
 body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,'Malgun Gothic',sans-serif;color:var(--fg);background:var(--bg);word-break:keep-all;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
 h1,h2,h3,p,ul,dl,dd,figure{margin:0}
 h1{font-size:25px;letter-spacing:-.7px;line-height:1.35}h2{font-size:18px;letter-spacing:-.4px;line-height:1.4}h3{font-size:16px}
-small,.small{font-size:13px}.muted{color:var(--muted)}.accent{color:#9a5b0a}.pre{white-space:pre-wrap}.grow{flex:1;min-width:0}.full{width:100%}.big{font-size:22px}
+small,.small{font-size:13px}.muted{color:var(--muted)}.accent{color:#9a5b0a}.pre{white-space:pre-wrap}p a{color:var(--primary)}.grow{flex:1;min-width:0}.full{width:100%}.big{font-size:22px}
 .low{color:var(--danger);font-weight:700}
 button,a,input,select,textarea,summary{touch-action:manipulation}
 button{font:inherit;color:inherit;cursor:pointer}button:disabled{cursor:not-allowed;opacity:.5}
@@ -48,6 +48,8 @@ label:has(>.sr-only:focus-visible){outline:3px solid #46a390;outline-offset:2px}
 .search-field{display:flex;align-items:center;gap:8px;border:1px solid var(--input);border-radius:10px;padding-left:12px;color:var(--muted);background:#fff}.search-field input{border:0;padding-left:0}
 .rows{list-style:none;padding:0}.rows>li{border-top:1px solid #edf1f2}.rows>li:first-child{border-top:0}
 .row{display:flex;align-items:center;gap:12px;min-height:60px;padding:11px 0;color:inherit;text-decoration:none;font-size:16px;font-weight:400}.row>svg{color:#9aa8b0;flex-shrink:0}.row .grow{display:block}
+button.row{width:100%;border:0;background:none;text-align:left}
+.result{display:grid;gap:6px;padding-bottom:14px;font-size:14px}.result>*{min-width:0}.result ul{padding-left:18px}
 .session-no{min-width:46px;text-align:center;font-size:19px;font-weight:800;line-height:1.2;color:var(--primary)}.session-no small{display:block;font-size:11px;font-weight:500;color:var(--muted)}
 .one-line{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}.tag,.status{font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:#edf2f6;color:#4b6071;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
