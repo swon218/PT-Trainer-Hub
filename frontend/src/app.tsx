@@ -16,8 +16,8 @@ import SessionView from './session-view';
 const tabs = [
   { path: 'dashboard', label: '대시보드', icon: CalendarDays },
   { path: 'members', label: '회원', icon: Users },
-  { path: 'report', label: 'PT 리포트', icon: ClipboardList },
   { path: 'messages', label: '문자', icon: MessageSquare },
+  { path: 'report', label: 'PT 리포트', icon: ClipboardList },
   { path: 'settings', label: '설정', icon: Settings },
 ];
 const messageTabs = [['', '문자 준비'], ['groups', '그룹 관리'], ['history', '문자 기록']];
