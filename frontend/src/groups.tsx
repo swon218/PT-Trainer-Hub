@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Layers, MessageSquare, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Layers, MessageSquare, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from './lib/api.ts';
 import { displayPhone, type Group, type State } from './lib/domain.ts';
@@ -28,6 +28,7 @@ function GroupForm({ state, group, busy, run, onDone }: { state: State; group: G
   const newId = useNewId(), id = group?.id ?? newId;
   const [name, setName] = useState(group?.name ?? ''), [color, setColor] = useState(group?.color ?? 'green'), [search, setSearch] = useState('');
   const [selected, setSelected] = useState(() => state.members.filter(m => m.group_ids.includes(id)).map(m => m.id));
+  const drop = (id: string) => setSelected(selected.filter(x => x !== id));
   return <form className="stack" onSubmit={async e => {
     e.preventDefault();
     if (await run(async () => { await api('PUT', '/groups/' + id, { body: { name, color, member_ids: selected } }); toast.success('그룹을 저장했습니다.'); })) onDone();
@@ -35,8 +36,8 @@ function GroupForm({ state, group, busy, run, onDone }: { state: State; group: G
     <label>그룹 이름<input maxLength={40} required value={name} onChange={e => setName(e.target.value)} placeholder="예: A그룹, 오전 수업 회원" /></label>
     <Pick label="그룹 색상" value={color} onChange={setColor} options={[{ value: 'green', label: '초록' }, { value: 'blue', label: '파랑' }, { value: 'orange', label: '주황' }, { value: 'purple', label: '보라' }]} />
     <div className="search-field"><Search size={18} /><input placeholder="그룹에 추가할 회원 검색" aria-label="그룹 회원 검색" value={search} onChange={e => setSearch(e.target.value)} /></div>
-    <div className="member-picker">{state.members.filter(m => m.name.includes(search) || m.phone.includes(search.replace(/-/g, ''))).map(m => <CheckLabel key={m.id} checked={selected.includes(m.id)} onChange={b => setSelected(b ? [...selected, m.id] : selected.filter(x => x !== m.id))}><strong>{m.name}</strong><small className="muted">{displayPhone(m.phone)}</small></CheckLabel>)}{!state.members.length && <p className="muted">먼저 빈 그룹을 만들고, 회원을 등록하면서 배정할 수 있어요.</p>}</div>
-    <p className="muted small">{selected.length}명 선택</p>
+    <div className="member-picker">{state.members.filter(m => m.name.includes(search) || m.phone.includes(search.replace(/-/g, ''))).map(m => <div className="pick-member" key={m.id}><CheckLabel checked={selected.includes(m.id)} onChange={b => b ? setSelected([...selected, m.id]) : drop(m.id)}><strong>{m.name}</strong><small className="muted">{displayPhone(m.phone)}</small></CheckLabel>{group && selected.includes(m.id) && <button type="button" className="icon-button" aria-label={m.name + ' 그룹에서 빼기'} onClick={() => drop(m.id)}><X size={18} /></button>}</div>)}{!state.members.length && <p className="muted">먼저 빈 그룹을 만들고, 회원을 등록하면서 배정할 수 있어요.</p>}</div>
+    <p className="muted small">{selected.length}명 선택{group && '. ×를 누르고 저장하면 그룹에서만 빠지고 회원 정보는 남습니다.'}</p>
     <button className="primary" disabled={busy}>{busy ? '저장 중…' : '그룹 저장'}</button>
   </form>;
 }
