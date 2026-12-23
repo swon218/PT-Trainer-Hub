@@ -52,12 +52,19 @@ export function measure(session: Pick<Session, keyof Measures | 'last_measures'>
 
 export type Appointment = { id: string; member_id: string; day: string; start_time: string; duration_min: number; memo: string | null; session: { id: string; status: 'done' | 'no_show' } | null };
 type Slot = Pick<Appointment, 'day' | 'start_time' | 'duration_min'>;
-const startMinute = (a: Slot) => Number(a.start_time.slice(0, 2)) * 60 + Number(a.start_time.slice(3, 5));
+export const startMinute = (a: Slot) => Number(a.start_time.slice(0, 2)) * 60 + Number(a.start_time.slice(3, 5));
 export const endTime = (a: Slot) => { const end = startMinute(a) + a.duration_min; return [Math.floor(end / 60) % 24, end % 60].map(n => String(n).padStart(2, '0')).join(':'); };
 export const overlaps = (a: Slot, b: Slot) => a.day === b.day && startMinute(a) < startMinute(b) + b.duration_min && startMinute(b) < startMinute(a) + a.duration_min;
+/** 겹치는 일정이 서로 가리지 않도록 몇 번째 줄에 그릴지 정한다. rows는 시작 시간순이어야 한다. */
+export function lanes(rows: Slot[]): number[] {
+  const out: number[] = [];
+  rows.forEach((a, i) => { const taken = out.filter((_, j) => overlaps(rows[j], a)); let lane = 0; while (taken.includes(lane)) lane++; out[i] = lane; });
+  return out;
+}
 
 const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 864e5;
 export const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
+export const monday = (day: string) => addDays(day, -((new Date(day).getUTCDay() + 6) % 7));
 export const LOW = 3; // 잔여가 이 횟수 이하면 강조
 /** 트레이너가 먼저 연락해야 할 이유. 다 쓴 지 한 달이 넘은 회원은 그만둔 것으로 보고 뺀다. */
 export function careReasons(pt: Progress | null, day: string): string[] {

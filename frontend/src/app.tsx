@@ -7,6 +7,7 @@ import type { State } from './lib/domain.ts';
 import { Brand, type Run } from './ui';
 import { Auth, NewPassword } from './auth';
 import Dashboard from './dashboard';
+import DesktopDashboard from './desktop-dashboard';
 import Groups from './groups';
 import Messaging from './messaging';
 import { MemberDetail, MemberList, ReportMembers } from './members';
@@ -23,6 +24,9 @@ const tabs = [
 const messageTabs = [['', '문자 준비'], ['groups', '그룹 관리'], ['history', '문자 기록']];
 const watchHash = (notify: () => void) => { window.addEventListener('hashchange', notify); return () => window.removeEventListener('hashchange', notify); };
 const useRoute = () => useSyncExternalStore(watchHash, () => location.hash).replace(/^#\/?/, '').split('/');
+// styles.css의 PC 화면 기준과 같은 값이다.
+const wide = matchMedia('(min-width:1024px)');
+const watchWide = (notify: () => void) => { wide.addEventListener('change', notify); return () => wide.removeEventListener('change', notify); };
 
 export default function App() {
   const [user, setUser] = useState<string | null | undefined>(undefined), [resetting, setResetting] = useState(false);
@@ -35,7 +39,7 @@ const Loading = () => <div className="center-screen"><Brand /><LoaderCircle clas
 
 function Workspace() {
   const [state, setState] = useState<State | null>(null), [fatal, setFatal] = useState(''), [busy, setBusy] = useState(false), [composeGroup, setComposeGroup] = useState<string | null>(null);
-  const lock = useRef(false);
+  const lock = useRef(false), desktop = useSyncExternalStore(watchWide, () => wide.matches);
   const [page = '', id = '', sub = '', date = ''] = useRoute();
   const refresh = useCallback(async () => { setState(await api<State>('GET', '/state')); setFatal(''); }, []);
   const load = useCallback(() => { refresh().catch(e => setFatal(e.message)); }, [refresh]);
@@ -58,13 +62,13 @@ function Workspace() {
   let content;
   if (page === 'sessions' && id) content = sub === 'edit' ? <SessionForm key={id} {...shared} sessionId={id} /> : <SessionView key={id} {...shared} id={id} />;
   else if (tab === 'members' && id) content = member ? sub === 'new' ? <SessionForm key={id + date} {...shared} memberId={id} date={/^\d{4}-\d\d-\d\d$/.test(date) ? date : undefined} /> : <MemberDetail key={id} {...shared} member={member} /> : <p className="notice">회원을 찾을 수 없습니다. <a href="#/members">회원 목록으로</a></p>;
-  else if (tab === 'dashboard') content = <Dashboard {...shared} />;
+  else if (tab === 'dashboard') content = desktop ? <DesktopDashboard {...shared} /> : <Dashboard {...shared} />;
   else if (tab === 'members') content = <MemberList {...shared} />;
   else if (tab === 'report') content = <ReportMembers state={state} />;
   else if (tab === 'settings') content = <SettingsPage {...shared} />;
   return <>
     <header className="topbar"><Brand /><span className="muted small">{state.trainer.name}님</span></header>
-    <main className={writing ? 'content writing' : 'content'}>
+    <main className={writing ? 'content writing' : tab === 'dashboard' && desktop ? 'content wide' : 'content'}>
       {content}
       {/* 탭을 옮겨 다녀도 작성 중인 문자가 남도록 숨기기만 한다. */}
       <div hidden={tab !== 'messages'}>

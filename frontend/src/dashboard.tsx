@@ -10,13 +10,13 @@ type Data = {
   day: string; appointments: Appointment[]; month: { done: number; no_show: number };
   unshared: { id: string; member_id: string; session_no: number; session_date: string }[];
 };
-type Editing = { day: string; value?: Appointment };
+export type Editing = { day: string; time?: string; memberId?: string; value?: Appointment };
 const durations = [30, 40, 50, 60, 70, 80, 90, 100, 120];
-const CARE_ROWS = 5;
+export const CARE_ROWS = 5;
 
-export default function Dashboard({ state, busy, run }: { state: State; busy: boolean; run: Run }) {
+/** 모바일과 PC 대시보드가 함께 쓰는 일정 데이터 */
+export function useDashboard() {
   const [data, setData] = useState<Data | null>(null), [error, setError] = useState('');
-  const [editing, setEditing] = useState<Editing | null>(null), [confirm, setConfirm] = useState<ConfirmRequest | null>(null), [allCare, setAllCare] = useState(false);
   const load = useCallback(async () => {
     const day = today();
     try { setData({ day, ...await api<Omit<Data, 'day'>>('GET', '/dashboard?today=' + day) }); setError(''); } catch (e) { setError((e as Error).message); }
@@ -28,7 +28,16 @@ export default function Dashboard({ state, busy, run }: { state: State; busy: bo
     document.addEventListener('visibilitychange', back);
     return () => document.removeEventListener('visibilitychange', back);
   }, [load]);
+  return { data, error, load };
+}
+export const removal = (a: Appointment, name: string, load: () => Promise<void>): ConfirmRequest => ({
+  title: '일정을 삭제할까요?', description: `${name} · ${reportDate(a.day)} ${a.start_time.slice(0, 5)}. PT 회차는 차감되지 않습니다. 노쇼로 차감하려면 PT 기록에서 노쇼를 선택하세요.`, action: '일정 삭제',
+  run: async () => { await api('DELETE', '/appointments/' + a.id); await load(); toast.success('일정을 삭제했습니다.'); },
+});
 
+export default function Dashboard({ state, busy, run }: { state: State; busy: boolean; run: Run }) {
+  const { data, error, load } = useDashboard();
+  const [editing, setEditing] = useState<Editing | null>(null), [confirm, setConfirm] = useState<ConfirmRequest | null>(null), [allCare, setAllCare] = useState(false);
   const day = data?.day ?? today(), tomorrow = addDays(day, 1);
   const members = new Map(state.members.map(m => [m.id, m]));
   const name = (id: string) => members.get(id)?.name ?? '회원';
@@ -38,10 +47,7 @@ export default function Dashboard({ state, busy, run }: { state: State; busy: bo
   const unknown = state.messages.flatMap(m => m.batches).filter(b => b.status === 'unknown').length;
   const care = state.members.map(m => ({ m, reasons: careReasons(m.pt, day) })).filter(x => x.reasons.length);
 
-  const remove = (a: Appointment) => {
-    setEditing(null);
-    setConfirm({ title: '일정을 삭제할까요?', description: `${name(a.member_id)} · ${reportDate(a.day)} ${a.start_time.slice(0, 5)}. PT 회차는 차감되지 않습니다. 노쇼로 차감하려면 PT 기록에서 노쇼를 선택하세요.`, action: '일정 삭제', run: async () => { await api('DELETE', '/appointments/' + a.id); await load(); toast.success('일정을 삭제했습니다.'); } });
-  };
+  const remove = (a: Appointment) => { setEditing(null); setConfirm(removal(a, name(a.member_id), load)); };
   const list = (rows: Appointment[], empty: string) => rows.length ? <ul className="rows">{rows.map(a => {
     const m = members.get(a.member_id), left = m?.pt?.remaining_all;
     return <li className="row" key={a.id}>
@@ -84,11 +90,11 @@ export default function Dashboard({ state, busy, run }: { state: State; busy: bo
   </>;
 }
 
-type Body = { member_id: string; day: string; start_time: string; duration_min: number; memo: string | null };
-function AppointmentForm({ day, value, members, appointments, name, busy, onSave, onDelete }: Editing & { members: Member[]; appointments: Appointment[]; name: (id: string) => string; busy: boolean; onSave: (id: string, body: Body) => void; onDelete: (a: Appointment) => void }) {
+export type Body = { member_id: string; day: string; start_time: string; duration_min: number; memo: string | null };
+export function AppointmentForm({ day, time, memberId, value, members, appointments, name, busy, onSave, onDelete }: Editing & { members: Member[]; appointments: Appointment[]; name: (id: string) => string; busy: boolean; onSave: (id: string, body: Body) => void; onDelete: (a: Appointment) => void }) {
   const newId = useNewId(), id = value?.id ?? newId;
   const [query, setQuery] = useState('');
-  const [form, setForm] = useState<Body>(() => ({ member_id: value?.member_id ?? '', day, start_time: value?.start_time.slice(0, 5) ?? '', duration_min: value?.duration_min ?? appointments.at(-1)?.duration_min ?? 50, memo: value?.memo ?? '' }));
+  const [form, setForm] = useState<Body>(() => ({ member_id: value?.member_id ?? memberId ?? '', day, start_time: value?.start_time.slice(0, 5) ?? time ?? '', duration_min: value?.duration_min ?? appointments.at(-1)?.duration_min ?? 50, memo: value?.memo ?? '' }));
   const set = (values: Partial<Body>) => setForm(f => ({ ...f, ...values }));
   const member = members.find(m => m.id === form.member_id);
   const found = members.filter(m => matches(m, query));

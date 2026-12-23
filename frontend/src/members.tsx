@@ -51,7 +51,7 @@ export function ReportMembers({ state }: { state: State }) {
 
 export const memberInput = ({ id: _, pt: __, ...m }: Member) => m;
 
-function MemberForm({ state, member, busy, run, onDone }: Shared & { member: Member | null; onDone: () => void }) {
+export function MemberForm({ state, member, busy, run, onDone }: Shared & { member: Member | null; onDone: () => void }) {
   const newId = useNewId(), packageId = useNewId();
   const [groupIds, setGroupIds] = useState(member?.group_ids ?? []), [blocked, setBlocked] = useState(member?.blocked ?? false);
   const [photoConsent, setPhotoConsent] = useState(member?.photo_consent_at ?? null), [aiConsent, setAiConsent] = useState(member?.ai_consent_at ?? null);
