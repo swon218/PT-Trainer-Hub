@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ClipboardList, LoaderCircle, LogOut, MessageSquare, Settings, Users } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
-import { api, supabase } from './lib/api.ts';
+import { api, expiredLink, supabase } from './lib/api.ts';
 import { clearDrafts } from './lib/draft.ts';
 import type { State } from './lib/domain.ts';
 import { Brand, type Run } from './ui';
+import { Auth, NewPassword } from './auth';
 import Groups from './groups';
 import Messaging from './messaging';
 import { MemberDetail, MemberList, ReportMembers } from './members';
@@ -22,31 +23,13 @@ const watchHash = (notify: () => void) => { window.addEventListener('hashchange'
 const useRoute = () => useSyncExternalStore(watchHash, () => location.hash).replace(/^#\/?/, '').split('/');
 
 export default function App() {
-  const [user, setUser] = useState<string | null | undefined>(undefined);
-  useEffect(() => { const { data } = supabase.auth.onAuthStateChange((_, session) => setUser(session?.user.id ?? null)); return () => data.subscription.unsubscribe(); }, []);
-  return <>{user === undefined ? <Loading /> : user ? <Workspace key={user} /> : <Login />}<Toaster position="top-center" theme="light" richColors /></>;
+  const [user, setUser] = useState<string | null | undefined>(undefined), [resetting, setResetting] = useState(false);
+  useEffect(() => { const { data } = supabase.auth.onAuthStateChange((event, session) => { setUser(session?.user.id ?? null); if (event === 'PASSWORD_RECOVERY') setResetting(true); }); return () => data.subscription.unsubscribe(); }, []);
+  useEffect(() => { if (expiredLink) toast.error('링크가 만료되었거나 이미 사용되었습니다. 이미 확인했다면 로그인하고, 아니면 메일을 다시 요청해 주세요.', { id: 'link', duration: 15000 }); }, []);
+  return <>{user === undefined ? <Loading /> : !user ? <Auth /> : resetting ? <NewPassword onDone={() => setResetting(false)} /> : <Workspace key={user} />}<Toaster position="top-center" theme="light" richColors /></>;
 }
 
 const Loading = () => <div className="center-screen"><Brand /><LoaderCircle className="spin" /><p>내 회원 공간을 불러오는 중입니다.</p></div>;
-
-function Login() {
-  const [busy, setBusy] = useState(false), [error, setError] = useState('');
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    setBusy(true); setError('');
-    const { error } = await supabase.auth.signInWithPassword({ email: String(f.get('email')).trim(), password: String(f.get('password')) });
-    if (error) setError(error.code === 'invalid_credentials' ? '이메일 또는 비밀번호가 일치하지 않습니다.' : '로그인하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.');
-    setBusy(false);
-  }
-  return <main className="login"><Brand /><h1>다시 만나 반가워요</h1><p className="muted">트레이너 계정으로 로그인해 주세요.</p>
-    <form className="stack" onSubmit={submit}>
-      <label>이메일<input type="email" name="email" required autoComplete="email" /></label>
-      <label>비밀번호<input type="password" name="password" required autoComplete="current-password" /></label>
-      {error && <div role="alert" className="error">{error}</div>}
-      <button className="primary" disabled={busy}>{busy ? '잠시만 기다려 주세요…' : '로그인'}</button>
-    </form></main>;
-}
 
 function Workspace() {
   const [state, setState] = useState<State | null>(null), [fatal, setFatal] = useState(''), [busy, setBusy] = useState(false), [composeGroup, setComposeGroup] = useState<string | null>(null);

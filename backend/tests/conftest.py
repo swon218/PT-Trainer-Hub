@@ -68,9 +68,9 @@ def http(local):
 
 @pytest.fixture
 def new_trainer(local, http):
-    def create():
+    def create(meta=None):
         email = f"{uuid4()}@example.com"
-        token = local.token(local.add_user(email, "pw"), email)["access_token"]
+        token = local.token(local.add_user(email, "pw", meta), email)["access_token"]
         api = Api(http, {"Authorization": f"Bearer {token}"})
         api("GET", "/state")
         return api

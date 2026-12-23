@@ -94,8 +94,8 @@ class BatchStatus(Input):
 @router.get("/state")
 def state(s: Trainer):
     found = s.sb.table("trainers").select("id,name").eq("id", s.trainer_id).execute().data
-    if not found:  # 대시보드에서 만든 계정의 첫 로그인
-        found = [{"id": s.trainer_id, "name": "트레이너"}]
+    if not found:  # 가입한 뒤 첫 로그인
+        found = [{"id": s.trainer_id, "name": s.signup_name}]
         s.sb.table("trainers").upsert(found[0], on_conflict="id", ignore_duplicates=True).execute()
     members = s.rows("members", order=("name", "id"))
     groups = s.rows("groups", "id,name,color", ("created_at", "id"))

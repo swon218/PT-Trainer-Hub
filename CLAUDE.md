@@ -1,6 +1,6 @@
 # 이어짐 · PT 관리
 
-헬스 트레이너가 휴대폰으로 쓰는 PWA. 구조, 배포 순서, 로컬 실행, 실기기 확인 목록은 `README.md`에 있다.
+헬스 트레이너가 휴대폰으로 쓰는 PWA. 여러 트레이너가 직접 가입해 각자의 회원을 관리한다. 구조, 배포 순서, 로컬 실행, 실기기 확인 목록은 `README.md`에 있다.
 
 - `frontend/` React + TS + Vite (Vercel) / `backend/` FastAPI (VPS) / `supabase/migrations/` SQL
 - `docs/hermes/` VPS의 헤르메스 에이전트에게 보낼 지시문 / `docs/prompts/` 큰 작업의 지시문
@@ -9,7 +9,7 @@
 
 **DB와 권한**
 - DB 조회·저장은 `backend/app/core.py`의 `Store` 메서드를 쓴다. 트레이너당 한 행뿐인 `trainers`와 `drafts`만 직접 쿼리하며, 이때도 로그인한 트레이너의 id로 한정한다. service role 키는 RLS를 우회하므로 `trainer_id` 조건이 빠지면 다른 트레이너의 데이터가 보인다.
-- 프론트는 Supabase를 로그인에만 쓴다. DB와 사진은 백엔드 API로만 접근한다.
+- 프론트는 Supabase를 가입과 로그인(Auth)에만 쓴다. DB와 사진은 백엔드 API로만 접근한다.
 - 새 테이블은 RLS를 켜고 정책은 만들지 않으며, `service_role`에만 권한을 준다.
 - 이미 실행한 마이그레이션은 고치지 않는다. 다음 번호 파일을 새로 만들고, 두 번 실행해도 안전하게 쓴다.
 

@@ -1,6 +1,6 @@
 # 이어짐 · PT 관리
 
-헬스 트레이너가 휴대폰으로 쓰는 웹앱(PWA). 회원에게 문자 보내기, PT 리포트 이미지를 카카오톡으로 보내기, PT 회차 관리.
+헬스 트레이너가 휴대폰으로 쓰는 웹앱(PWA). 트레이너마다 가입해서 자기 회원만 관리한다. 회원에게 문자 보내기, PT 리포트 이미지를 카카오톡으로 보내기, PT 회차 관리.
 
 ```
 휴대폰 브라우저 ── Vercel (frontend/)
@@ -8,7 +8,7 @@
       └─ Tailscale Funnel ► VPS FastAPI (backend/) ► Supabase Postgres · Storage
 ```
 
-- 화면은 Supabase를 로그인에만 쓴다. DB와 사진은 백엔드만 접근하고, 모든 테이블에 RLS가 켜져 있으며 정책이 없어 공개 키로는 아무것도 읽을 수 없다.
+- 화면은 Supabase를 가입과 로그인에만 쓴다. DB와 사진은 백엔드만 접근하고, 모든 테이블에 RLS가 켜져 있으며 정책이 없어 공개 키로는 아무것도 읽을 수 없다.
 - 문자는 휴대폰 메시지 앱이나 아이폰 단축어로, 카톡은 기기의 공유 창으로 넘긴다. **앱은 실제 발송이나 수신을 알 수 없다.**
 
 ## 처음 배포하는 순서
@@ -18,8 +18,8 @@
 ### 1. Supabase
 
 1. 대시보드 → SQL Editor → `supabase/migrations/0001_init.sql` 전체를 붙여 넣고 실행. 이후 새 번호 파일이 생기면 같은 방법으로 번호순 실행한다. 이미 실행한 파일은 고치지 않는다.
-2. Authentication → Sign In / Providers → **Allow new users to sign up** 끄기.
-3. Authentication → Users → Add user → Create new user → 트레이너 이메일과 비밀번호 입력, **Auto Confirm User** 켜고 생성.
+2. Authentication → Sign In / Providers → **Allow new users to sign up**과 **Confirm email**을 모두 켠다.
+3. 메일 발송을 연결하기 전에 시험할 계정은 Authentication → Users → Add user → Create new user에서 **Auto Confirm User**를 켜고 만든다.
 4. Project Settings → API Keys → **Publishable and secret API keys** 탭에서 `sb_publishable_…`와 `sb_secret_…`를 확인한다. 예전 `anon`/`service_role` 키는 Supabase가 2026년 말까지만 지원한다고 안내하므로 쓰지 않는다. 프로젝트 주소(`https://….supabase.co`)는 상단 Connect에서 볼 수 있다.
 
 | 값 | 넣는 곳 | 이름 |
@@ -48,9 +48,16 @@
 
 1. VPS에서 `sudo nano /opt/pt-app/backend/.env` → `ALLOWED_ORIGINS`에 Vercel 주소를 넣는다(끝에 `/` 없이, 여러 개면 쉼표).
 2. `sudo systemctl restart pt-app` (또는 `docs/hermes/02-update.md`를 헤르메스에게 보낸다).
-3. 휴대폰에서 Vercel 주소를 열어 로그인하고, 아래 실기기 확인을 한다.
+3. Supabase → Authentication → URL Configuration → **Site URL**을 Vercel 주소로 바꾸고(끝에 `/` 없이), PC에서도 시험하려면 **Redirect URLs**에 `http://localhost:5173`을 추가한다. 이 설정이 없으면 가입 확인과 비밀번호 재설정 메일의 링크가 다른 주소로 열린다.
+4. 휴대폰에서 Vercel 주소를 열어 로그인하고, 아래 실기기 확인을 한다.
 
 로그인은 되는데 "서버에 연결하지 못했습니다"가 나오면 `VITE_API_URL`과 `ALLOWED_ORIGINS`의 오타나 끝의 `/`부터 본다. Vercel의 미리보기 배포 주소는 매번 달라 허용 목록에 없으므로 동작하지 않는다.
+
+### 다른 트레이너에게 가입을 열기 전에
+
+1. **메일 발송 연결** — Supabase 기본 메일은 프로젝트 팀원 주소로만 간다. Authentication → Emails → SMTP Settings에 외부 메일 서비스를 연결해야 다른 사람이 가입 확인과 비밀번호 재설정 메일을 받는다. 연결 뒤 직접 가입해서 메일과 링크를 확인한다.
+2. **개인정보** — 다른 트레이너 회원의 연락처, 건강 정보, 신체 사진을 맡게 된다. 처리방침과 가입 동의 화면은 아직 없으므로, 법적 요건을 확인해 먼저 만든다.
+3. **저장 공간** — 무료 1GB를 모든 트레이너가 나눠 쓴다. 트레이너별 사용량 제한은 없다.
 
 ### 이후 갱신
 
@@ -75,7 +82,7 @@ cd backend; .venv\Scripts\python -m tests.local_supabase
 cd frontend; npm run dev:local
 ```
 
-http://localhost:5173 → `trainer@example.com` / `local-only-pass`
+http://localhost:5173 → `trainer@example.com` / `local-only-pass`. 직접 가입하면 메일을 보내는 대신 백엔드 실행 창에 `[메일 대역]`으로 링크를 출력한다.
 
 **실제 Supabase로 실행** — `backend/.env.example`을 `backend/.env`로, `frontend/.env.example`을 `frontend/.env`로 복사해 값을 넣는다. 두 `.env`는 git에서 제외된다.
 
@@ -110,6 +117,8 @@ PC 브라우저의 375px 화면에서만 확인했다. 아래는 실제 휴대�
 3. 글자를 입력하다가 카메라나 다른 앱을 다녀온 뒤 내용이 남아 있는지 (사진은 다시 골라야 할 수 있음)
 4. 저장 → 리포트 이미지 생성 → "카카오톡으로 보내기" → 공유 창이 열리는지 → 나에게 보내기 → 카톡에 온 이미지의 글자와 이모지 확인
 5. 공유 창을 닫았을 때 "공유함"으로 바뀌지 않는지, "PNG로 저장"이 되는지
+
+가입 (메일 발송을 연결한 뒤): 휴대폰에서 가입 → 메일 앱에서 확인 링크 → 홈 화면 앱에서 로그인, 비밀번호 재설정까지. 아이폰은 메일 링크가 홈 화면 앱이 아니라 Safari에서 열리므로, 홈 화면 앱에서는 따로 로그인해야 한다.
 
 문자 (기존 "이어짐"에서 확인하지 못한 항목 그대로):
 

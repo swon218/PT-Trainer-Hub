@@ -25,8 +25,8 @@ def supabase() -> Client:
 class Store:
     """service role은 RLS를 우회하므로, 모든 쿼리는 trainer_id 조건을 붙이는 이 클래스만 거친다."""
 
-    def __init__(self, sb: Client, trainer_id: str, email: str):
-        self.sb, self.trainer_id, self.email = sb, trainer_id, email
+    def __init__(self, sb: Client, trainer_id: str, email: str, signup_name: str):
+        self.sb, self.trainer_id, self.email, self.signup_name = sb, trainer_id, email, signup_name
         self.files = sb.storage.from_(BUCKET)
 
     def select(self, table: str, cols: str = "*"):
@@ -85,7 +85,9 @@ def current_store(authorization: Annotated[str, Header()] = "") -> Store:
         if getattr(error, "status", 401) >= 500:
             raise
         raise HTTPException(401, "다시 로그인해 주세요.") from None
-    return Store(sb, user.id, user.email or "")
+    # user_metadata는 가입자가 마음대로 넣을 수 있는 값이다. 표시 이름으로만 쓴다.
+    name = str((user.user_metadata or {}).get("name") or "").strip()[:40].strip()
+    return Store(sb, user.id, user.email or "", name or "트레이너")
 
 
 Trainer = Annotated[Store, Depends(current_store)]

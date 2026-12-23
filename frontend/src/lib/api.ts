@@ -1,6 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
 const { VITE_API_URL, VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY } = import.meta.env;
 export const missingEnv = Object.entries({ VITE_API_URL, VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY }).filter(([, v]) => !v).map(([k]) => k);
+// 만료된 메일 링크로 들어오면 주소에 오류가 붙어 온다. 화면 주소와 섞이지 않게 읽고 지운다.
+export const expiredLink = new URLSearchParams(location.hash.slice(1)).has('error_code');
+if (expiredLink) history.replaceState(null, '', location.pathname);
 // Supabase는 로그인에만 쓴다. DB와 파일은 모두 백엔드를 거친다.
 export const supabase = createClient(VITE_SUPABASE_URL || 'http://missing.invalid', VITE_SUPABASE_ANON_KEY || 'missing');
 let latestToken = '';

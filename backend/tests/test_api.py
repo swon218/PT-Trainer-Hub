@@ -184,6 +184,15 @@ def test_login_required(http):
     assert http.get("/health").json() == {"ok": True}
 
 
+def test_signup_name_becomes_trainer_name(new_trainer):
+    name = lambda meta: new_trainer(meta)("GET", "/state")["trainer"]["name"]
+    assert name({"name": " 김트레이너 "}) == "김트레이너"
+    # 가입 정보는 화면을 거치지 않고도 보낼 수 있으므로, 이상한 값이 와도 로그인이 막히면 안 된다.
+    assert name({"name": "가" * 500}) == "가" * 40
+    for meta in ({}, {"name": "  "}, {"name": None}):
+        assert name(meta) == "트레이너"
+
+
 def test_public_key_reads_nothing_and_migration_is_repeatable(local):
     for table in ("members", "pt_sessions", "session_photos", "package_progress"):
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
