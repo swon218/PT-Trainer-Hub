@@ -1,22 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarCheck, ChevronRight, MessageSquare, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { CalendarCheck, ChevronRight, MessageSquare, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from './lib/api.ts';
-import { displayPhone, type Member, type State } from './lib/domain.ts';
+import { displayPhone, matches, type Member, type State } from './lib/domain.ts';
 import { parseNumber, reportDate, today, type Package, type Progress, type SessionRow } from './lib/pt.ts';
-import { CheckLabel, Confirm, Empty, Modal, Pick, useNewId, type ConfirmRequest, type Run } from './ui';
+import { CheckLabel, Confirm, Empty, Modal, Pick, SearchBox, useNewId, type ConfirmRequest, type Run } from './ui';
 import ImportContacts from './import-contacts';
 
 type Shared = { state: State; busy: boolean; run: Run };
 const LOW = 3; // 잔여가 이 횟수 이하면 강조
-const matches = (m: Member, query: string) => m.name.includes(query.trim()) || (/\d/.test(query) && m.phone.includes(query.replace(/\D/g, '')));
 const text = (f: FormData, key: string) => String(f.get(key) ?? '').trim() || null;
 
 function ProgressLine({ pt }: { pt: Progress | null }) {
   if (!pt) return <span className="muted small">PT 묶음 없음</span>;
   return <span className="small">{pt.used} / {pt.total}회 · <span className={pt.remaining_all <= LOW ? 'low' : ''}>잔여 {pt.remaining_all}회</span>{pt.last_date && <span className="muted"> · 마지막 {pt.last_date.slice(5).replace('-', '.')}</span>}</span>;
 }
-const SearchBox = ({ value, onChange }: { value: string; onChange: (s: string) => void }) => <div className="search-field"><Search size={18} /><input aria-label="회원 검색" placeholder="이름 또는 전화번호 검색" value={value} onChange={e => onChange(e.target.value)} /></div>;
 
 export function MemberList({ state, busy, run }: Shared) {
   const { members, groups } = state;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseContacts,readContactFile,reviewContacts } from '../src/lib/domain.ts';
+import {matches, parseContacts,readContactFile,reviewContacts } from '../src/lib/domain.ts';
 
 const qp=(text:string)=>[...new TextEncoder().encode(text)].map(b=>'='+b.toString(16).padStart(2,'0').toUpperCase()).join('');
 const android=`BEGIN:VCARD\r\nVERSION:2.1\r\nN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:${qp('가상')};${qp('회원')};;;\r\nFN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:${qp('가상')}=\r\n${qp('회원')}\r\nTEL;CELL:+82 10-0000-0001\r\nTEL;HOME:02-000-0000\r\nPHOTO;ENCODING=BASE64;JPEG:AAAA\r\n BBBB\r\nEND:VCARD\r\n`;
@@ -28,8 +28,22 @@ test('photo-heavy VCF over previous 2MB limit and generic/empty MIME types',asyn
  assert.equal((await readContactFile(new File([vcard],'contacts.vcf'))).length,1);
  assert.equal((await readContactFile(new File(['이름,전화번호\n가상회원,01000000001'],'contacts.csv',{type:'text/csv'})))[0].name,'가상회원');
 });
-test('reject wrong, empty, incomplete, oversized and over-300 files with an explanation',async()=>{
+test('reject wrong, empty, incomplete, oversized and over-5000 files with an explanation',async()=>{
  for(const content of ['','%PDF-1.7 fake','BEGIN:VCARD\nFN:가상\nEND:VCARD','BEGIN:VCARD\nFN:가상\nTEL:01000000001'])await assert.rejects(readContactFile(new File([content],'contacts.vcf')));
- await assert.rejects(readContactFile({size:20*1024*1024+1,arrayBuffer:async()=>{throw new Error('must not read')}}),/20MB/);
- await assert.rejects(readContactFile(new File([android.repeat(151)],'contacts.vcf')),/300/);
+ await assert.rejects(readContactFile({size:50*1024*1024+1,arrayBuffer:async()=>{throw new Error('must not read')}}),/50MB/);
+ await assert.rejects(readContactFile(new File([android.repeat(2501)],'contacts.vcf')),/5,000/);
+ assert.equal((await readContactFile(new File([android.repeat(400)],'contacts.vcf'))).length,800);
+});
+test('여러 줄로 접힌 사진은 건너뛰고, 접힌 이름과 번호는 이어 붙인다',()=>{
+ const photo=Array.from({length:1800},()=>' '+'A'.repeat(74)).join('\r\n');
+ const card='BEGIN:VCARD\r\nVERSION:3.0\r\nPHOTO;ENCODING=b;TYPE=JPEG:AAAA\r\n'+photo+'\r\nFN:가상\r\n 회원\r\nitem1.TEL;type=CELL;\r\n type=pref:010-0000-\r\n 0001\r\nEND:VCARD\r\n';
+ const started=performance.now();const rows=parseContacts(card.repeat(100));
+ assert.equal(rows.length,100);assert.deepEqual(rows[0],{name:'가상회원',phone:'01000000001',error:undefined});
+ // 고치기 전에는 6초 넘게 걸렸다.
+ assert.ok(performance.now()-started<2000);
+});
+test('이름에 섞인 숫자로는 전화번호를 찾지 않는다',()=>{
+ const person={name:'회원1',phone:'01088000002'};
+ assert.ok(matches(person,'회원1'));assert.ok(matches(person,'8800-0002'));assert.ok(matches(person,''));
+ assert.ok(!matches({...person,name:'김가상'},'회원1'));
 });

@@ -63,7 +63,7 @@ details>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;f
 .modal-overlay{position:fixed;inset:0;z-index:20;background:#0b1c2866}
 .modal{position:fixed;z-index:21;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 20px));max-height:90dvh;overflow-y:auto;overscroll-behavior:contain;background:#fff;border-radius:16px;padding:16px;display:grid;gap:14px;align-content:start}.modal>*{min-width:0}
 .modal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:-10px}.modal h2{font-size:19px}
-.member-picker,.import-preview{max-height:300px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:4px 14px}
+.member-picker{max-height:300px}.contact-list{max-height:42dvh}.contact-list .import-row{content-visibility:auto;contain-intrinsic-height:auto 60px}.member-picker,.contact-list{overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:4px 14px}
 .import-row{display:flex;gap:12px;align-items:center;min-height:52px;padding:8px 0;border-bottom:1px solid #edf1f2;font-size:14px}.import-row>span{flex:1;min-width:0}.import-row small{display:block;font-size:12px}.import-row .bad{color:#a2444f}.import-row .good{color:#2f7049}
 .shortcut-steps{padding-left:20px;display:grid;gap:8px;font-size:14px;margin:0}code{background:#edf1f3;border-radius:4px;padding:1px 5px}pre{background:#edf1f3;padding:12px;border-radius:8px;font-size:13px;margin:0}
 

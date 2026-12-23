@@ -12,6 +12,8 @@ export type Message={id:string;body:string;group_names:string[];created_at:strin
 export type State={trainer:Trainer;members:Member[];groups:Group[];messages:Message[];draft:{body:string;group_ids:string[]}|null};
 export function normalizePhone(value:string){const clean=value.replace(/[\s().-]/g,'').replace(/^\+82/,'0').replace(/^0082/,'0');return /^01[016789]\d{7,8}$/.test(clean)?clean:null;}
 export function displayPhone(value:string){return value.replace(/^(\d{3})(\d{3,4})(\d{4})$/,'$1-$2-$3');}
+// 숫자만 적었을 때만 번호를 찾는다. '회원1'의 1로 번호까지 찾으면 거의 모두가 걸린다.
+export const matches = (person: { name: string; phone: string }, query: string) => person.name.includes(query.trim()) || (/^[\d\s-]*\d[\d\s-]*$/.test(query) && person.phone.includes(query.replace(/\D/g, '')));
 export type Platform='ios'|'android';
 export function smsUri(recipients:Recipient[],body:string,platform:Platform){
  const phones=[...new Set(recipients.map(r=>normalizePhone(r.phone)).filter((p):p is string=>!!p))];
@@ -58,7 +60,7 @@ export function parseContacts(content:string):ImportRow[]{
 // Android file providers do not consistently report a VCF MIME type. Validate
 // the contents after selection instead of filtering the native file picker.
 export async function readContactFile(file:Pick<File,'size'|'arrayBuffer'>):Promise<ImportRow[]>{
- if(file.size>20*1024*1024)throw new Error('파일 크기는 20MB 이하로 선택해 주세요. 연락처 앱에서 등록할 연락처만 내보내 주세요.');
+ if(file.size>50*1024*1024)throw new Error('파일 크기는 50MB 이하로 선택해 주세요. 내보낼 때 사진을 빼면 크기가 줄어듭니다.');
  const bytes=new Uint8Array(await file.arrayBuffer());
  let text:string;
  if(bytes[0]===0xff&&bytes[1]===0xfe)text=new TextDecoder('utf-16le').decode(bytes);
@@ -67,7 +69,7 @@ export async function readContactFile(file:Pick<File,'size'|'arrayBuffer'>):Prom
  if(text.includes('\0')||(!/BEGIN:VCARD/i.test(text)&&!/[\t,]/.test(text)))throw new Error('연락처 파일을 읽을 수 없습니다. 연락처 앱에서 내보낸 VCF 또는 이름·전화번호가 담긴 CSV 파일을 선택해 주세요.');
  const rows=parseContacts(text);
  if(!rows.length)throw new Error('파일에서 전화번호가 있는 연락처를 찾지 못했습니다. 연락처 앱에서 전화번호를 포함해 다시 내보내 주세요.');
- if(rows.length>300)throw new Error('한 번에 전화번호 300개 이하로 가져와 주세요. 연락처 앱에서 나누어 내보내 주세요.');
+ if(rows.length>5000)throw new Error('한 번에 전화번호 5,000개까지 가져올 수 있습니다. 연락처 앱에서 나누어 내보내 주세요.');
  return rows;
 }
 
@@ -78,7 +80,8 @@ function parseVcards(text:string):ImportRow[]{
   const previous=lines.at(-1);
   // vCard 2.1 quoted-printable soft breaks must be joined before unfolding.
   if(previous&&/^[^:]*;ENCODING="?QUOTED-PRINTABLE"?(?:;|:)/i.test(previous)&&previous.endsWith('='))lines[lines.length-1]=previous.slice(0,-1)+line.replace(/^[ \t]/,'');
-  else if(previous&&/^[ \t]/.test(line))lines[lines.length-1]+=line.slice(1);
+  // 쓰지 않는 항목(특히 사진)은 이어 붙이지 않는다. 붙이면 사진이 든 파일에서 휴대폰이 멈춘 것처럼 느려진다.
+  else if(previous&&/^[ \t]/.test(line)){if(/^(?:[^.:;]+\.)?(?:FN|N|TEL)[;:]/i.test(previous))lines[lines.length-1]+=line.slice(1);}
   else lines.push(line);
  }
  const unescape=(s:string)=>s.replace(/\\([nN,;\\])/g,(_,c:string)=>/[nN]/.test(c)?' ':c);

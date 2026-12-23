@@ -1,6 +1,6 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { MessageSquare, Users, X } from 'lucide-react';
+import { MessageSquare, Search, Users, X } from 'lucide-react';
 
 /** 작업 → 새로고침 → 성공 여부. 실패하면 이유를 토스트로 알린다. */
 export type Run = (work: () => Promise<void>) => Promise<boolean>;
@@ -13,6 +13,7 @@ export function Empty({ icon: Icon = Users, title, children, action }: { icon?: 
 export function Pick({ value, onChange, options, label }: { value: string; onChange: (s: string) => void; options: { value: string; label: string }[]; label: string }) {
   return <select aria-label={label} value={value} onChange={e => onChange(e.target.value)}>{options.map(o => <option value={o.value} key={o.value}>{o.label}</option>)}</select>;
 }
+export const SearchBox = ({ value, onChange, label = '회원 검색' }: { value: string; onChange: (s: string) => void; label?: string }) => <div className="search-field"><Search size={18} /><input aria-label={label} placeholder="이름 또는 전화번호 검색" value={value} onChange={e => onChange(e.target.value)} /></div>;
 export function CheckLabel({ checked, onChange, children }: { checked: boolean; onChange: (b: boolean) => void; children: ReactNode }) {
   return <label className="check-label"><input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} /><span>{children}</span></label>;
 }
