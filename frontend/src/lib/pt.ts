@@ -1,4 +1,4 @@
-export type Progress = { total: number; used: number; remaining: number; remaining_all: number; last_date: string | null };
+export type Progress = { total: number; used: number; remaining: number; remaining_all: number; expires_on: string | null; last_date: string | null };
 export type Package = {
   id: string; member_id: string; total_sessions: number; prior_sessions: number; used: number; remaining: number;
   paid_on: string | null; price: number | null; expires_on: string | null; memo: string | null;
@@ -48,6 +48,28 @@ export const exerciseText = (e: Exercise) => [e.weight_kg !== null && `${e.weigh
 export function measure(session: Pick<Session, keyof Measures | 'last_measures'>, key: keyof Measures) {
   const today = session[key];
   return today !== null ? { value: today, old: false } : { value: session.last_measures[key], old: true };
+}
+
+export type Appointment = { id: string; member_id: string; day: string; start_time: string; duration_min: number; memo: string | null; session: { id: string; status: 'done' | 'no_show' } | null };
+type Slot = Pick<Appointment, 'day' | 'start_time' | 'duration_min'>;
+const startMinute = (a: Slot) => Number(a.start_time.slice(0, 2)) * 60 + Number(a.start_time.slice(3, 5));
+export const endTime = (a: Slot) => { const end = startMinute(a) + a.duration_min; return [Math.floor(end / 60) % 24, end % 60].map(n => String(n).padStart(2, '0')).join(':'); };
+export const overlaps = (a: Slot, b: Slot) => a.day === b.day && startMinute(a) < startMinute(b) + b.duration_min && startMinute(b) < startMinute(a) + a.duration_min;
+
+const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 864e5;
+export const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
+export const LOW = 3; // 잔여가 이 횟수 이하면 강조
+/** 트레이너가 먼저 연락해야 할 이유. 다 쓴 지 한 달이 넘은 회원은 그만둔 것으로 보고 뺀다. */
+export function careReasons(pt: Progress | null, day: string): string[] {
+  if (!pt) return [];
+  const rest = pt.last_date ? daysBetween(pt.last_date, day) : null;
+  if (!pt.remaining_all) return rest !== null && rest <= 30 ? ['재등록 필요'] : [];
+  const left = pt.expires_on ? daysBetween(day, pt.expires_on) : null;
+  return [
+    pt.remaining_all <= LOW && `잔여 ${pt.remaining_all}회`,
+    left !== null && left <= 14 && (left < 0 ? '기간 만료' : left ? `${left}일 뒤 만료` : '오늘 만료'),
+    rest !== null && rest >= 14 && `${rest}일째 수업 없음`,
+  ].filter(r => r !== false);
 }
 
 export const today = () => new Date().toLocaleDateString('sv-SE');

@@ -5,7 +5,7 @@ import { MessageSquare, Search, Users, X } from 'lucide-react';
 /** 작업 → 새로고침 → 성공 여부. 실패하면 이유를 토스트로 알린다. */
 export type Run = (work: () => Promise<void>) => Promise<boolean>;
 
-export const Brand = () => <a className="brand" href="#/members"><span className="brand-mark"><MessageSquare size={20} /></span>이어짐</a>;
+export const Brand = () => <a className="brand" href="#/"><span className="brand-mark"><MessageSquare size={20} /></span>이어짐</a>;
 
 export function Empty({ icon: Icon = Users, title, children, action }: { icon?: ComponentType<{ size?: number }>; title: string; children: ReactNode; action?: ReactNode }) {
   return <div className="empty"><div className="empty-icon"><Icon size={28} /></div><h3>{title}</h3><p>{children}</p>{action}</div>;

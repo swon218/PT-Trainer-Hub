@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from storage3.exceptions import StorageApiError
 from supabase_auth.errors import AuthError
 
-from . import contacts, pt
+from . import contacts, pt, schedule
 
 MAX_BODY = 12 * 1024 * 1024
 log = logging.getLogger("uvicorn.error")
@@ -19,6 +19,7 @@ log = logging.getLogger("uvicorn.error")
 app = FastAPI(title="PT API", docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(contacts.router)
 app.include_router(pt.router)
+app.include_router(schedule.router)
 
 
 @app.get("/health")

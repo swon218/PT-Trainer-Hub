@@ -108,6 +108,7 @@ def member_progress(s: Store) -> dict[str, dict]:
             "used": now["used"],
             "remaining": now["remaining"],
             "remaining_all": sum(p["remaining"] for p in found),
+            "expires_on": now["expires_on"],
             "last_date": max((p["last_date"] for p in found if p["last_date"]), default=None),
         }
     return result

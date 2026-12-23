@@ -3,12 +3,11 @@ import { CalendarCheck, ChevronRight, MessageSquare, Pencil, Plus, Trash2, Uploa
 import { toast } from 'sonner';
 import { api } from './lib/api.ts';
 import { displayPhone, matches, type Member, type State } from './lib/domain.ts';
-import { parseNumber, reportDate, today, type Package, type Progress, type SessionRow } from './lib/pt.ts';
+import { LOW, parseNumber, reportDate, today, type Package, type Progress, type SessionRow } from './lib/pt.ts';
 import { CheckLabel, Confirm, Empty, Modal, Pick, SearchBox, useNewId, type ConfirmRequest, type Run } from './ui';
 import ImportContacts from './import-contacts';
 
 type Shared = { state: State; busy: boolean; run: Run };
-const LOW = 3; // 잔여가 이 횟수 이하면 강조
 const text = (f: FormData, key: string) => String(f.get(key) ?? '').trim() || null;
 
 function ProgressLine({ pt }: { pt: Progress | null }) {

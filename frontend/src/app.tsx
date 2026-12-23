@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ClipboardList, LoaderCircle, LogOut, MessageSquare, Settings, Users } from 'lucide-react';
+import { CalendarDays, ClipboardList, LoaderCircle, LogOut, MessageSquare, Settings, Users } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
 import { api, expiredLink, supabase } from './lib/api.ts';
 import { clearDrafts } from './lib/draft.ts';
 import type { State } from './lib/domain.ts';
 import { Brand, type Run } from './ui';
 import { Auth, NewPassword } from './auth';
+import Dashboard from './dashboard';
 import Groups from './groups';
 import Messaging from './messaging';
 import { MemberDetail, MemberList, ReportMembers } from './members';
@@ -13,6 +14,7 @@ import SessionForm from './session-form';
 import SessionView from './session-view';
 
 const tabs = [
+  { path: 'dashboard', label: '대시보드', icon: CalendarDays },
   { path: 'members', label: '회원', icon: Users },
   { path: 'report', label: 'PT 리포트', icon: ClipboardList },
   { path: 'messages', label: '문자', icon: MessageSquare },
@@ -24,7 +26,7 @@ const useRoute = () => useSyncExternalStore(watchHash, () => location.hash).repl
 
 export default function App() {
   const [user, setUser] = useState<string | null | undefined>(undefined), [resetting, setResetting] = useState(false);
-  useEffect(() => { const { data } = supabase.auth.onAuthStateChange((event, session) => { setUser(session?.user.id ?? null); if (event === 'PASSWORD_RECOVERY') setResetting(true); }); return () => data.subscription.unsubscribe(); }, []);
+  useEffect(() => { const { data } = supabase.auth.onAuthStateChange((event, session) => { setUser(session?.user.id ?? null); if (event === 'PASSWORD_RECOVERY') setResetting(true); if (event === 'SIGNED_OUT') location.hash = ''; /* 다음 로그인은 대시보드에서 시작한다 */ }); return () => data.subscription.unsubscribe(); }, []);
   useEffect(() => { if (expiredLink) toast.error('링크가 만료되었거나 이미 사용되었습니다. 이미 확인했다면 로그인하고, 아니면 메일을 다시 요청해 주세요.', { id: 'link', duration: 15000 }); }, []);
   return <>{user === undefined ? <Loading /> : !user ? <Auth /> : resetting ? <NewPassword onDone={() => setResetting(false)} /> : <Workspace key={user} />}<Toaster position="top-center" theme="light" richColors /></>;
 }
@@ -34,7 +36,7 @@ const Loading = () => <div className="center-screen"><Brand /><LoaderCircle clas
 function Workspace() {
   const [state, setState] = useState<State | null>(null), [fatal, setFatal] = useState(''), [busy, setBusy] = useState(false), [composeGroup, setComposeGroup] = useState<string | null>(null);
   const lock = useRef(false);
-  const [page = '', id = '', sub = ''] = useRoute();
+  const [page = '', id = '', sub = '', date = ''] = useRoute();
   const refresh = useCallback(async () => { setState(await api<State>('GET', '/state')); setFatal(''); }, []);
   const load = useCallback(() => { refresh().catch(e => setFatal(e.message)); }, [refresh]);
   useEffect(load, [load]);
@@ -52,10 +54,11 @@ function Workspace() {
   const member = state.members.find(m => m.id === id);
   // 입력 화면에서는 하단 탭을 숨긴다. 잘못 눌러 고른 사진을 잃지 않게 하기 위해서다.
   const writing = (page === 'members' && sub === 'new') || (page === 'sessions' && sub === 'edit');
-  const tab = page === 'sessions' ? 'members' : tabs.some(t => t.path === page) ? page : 'members';
+  const tab = page === 'sessions' ? 'members' : tabs.some(t => t.path === page) ? page : 'dashboard';
   let content;
   if (page === 'sessions' && id) content = sub === 'edit' ? <SessionForm key={id} {...shared} sessionId={id} /> : <SessionView key={id} {...shared} id={id} />;
-  else if (tab === 'members' && id) content = member ? sub === 'new' ? <SessionForm key={id} {...shared} memberId={id} /> : <MemberDetail key={id} {...shared} member={member} /> : <p className="notice">회원을 찾을 수 없습니다. <a href="#/members">회원 목록으로</a></p>;
+  else if (tab === 'members' && id) content = member ? sub === 'new' ? <SessionForm key={id + date} {...shared} memberId={id} date={/^\d{4}-\d\d-\d\d$/.test(date) ? date : undefined} /> : <MemberDetail key={id} {...shared} member={member} /> : <p className="notice">회원을 찾을 수 없습니다. <a href="#/members">회원 목록으로</a></p>;
+  else if (tab === 'dashboard') content = <Dashboard {...shared} />;
   else if (tab === 'members') content = <MemberList {...shared} />;
   else if (tab === 'report') content = <ReportMembers state={state} />;
   else if (tab === 'settings') content = <SettingsPage {...shared} />;

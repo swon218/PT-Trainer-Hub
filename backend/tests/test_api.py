@@ -26,7 +26,7 @@ def member_state(api, id):
 
 def test_session_number_counts_prior_sessions_and_no_show(api):
     m = api.member(total=30, prior=6)
-    assert member_state(api, m)["pt"] == {"total": 30, "used": 6, "remaining": 24, "remaining_all": 24, "last_date": None}
+    assert member_state(api, m)["pt"] == {"total": 30, "used": 6, "remaining": 24, "remaining_all": 24, "expires_on": None, "last_date": None}
     _, first = api.session(m)
     assert first["session_no"] == 7
     no_show = api("PUT", f"/sessions/{uuid4()}", {"member_id": m, "session_date": "2026-01-03", "status": "no_show"})
@@ -81,6 +81,48 @@ def test_package_cannot_shrink_below_use(api):
     api.package(m, 2, 2, id=p, status=400)
     api.package(m, 3, 2, id=p)
     api.package(m, 3, 4, id=p, status=400)
+
+
+# ---- 일정 ----
+
+def appointment(api, member_id, day, start="10:00", id=None, status=200, **extra):
+    id = id or str(uuid4())
+    api("PUT", f"/appointments/{id}", {"member_id": member_id, "day": day, "start_time": start, "duration_min": 50, **extra}, status)
+    return id
+
+
+def test_dashboard_matches_records_to_appointments(api):
+    m = api.member(total=10)
+    late, early = appointment(api, m, "2026-03-10", "18:00"), appointment(api, m, "2026-03-10", "09:00", memo="하체")
+    missed = appointment(api, m, "2026-03-05")
+    appointment(api, m, "2026-03-01")  # 7일보다 오래된 일정은 나오지 않는다
+    future = appointment(api, m, "2026-05-01")
+    done, _ = api.session(m, session_date="2026-03-10")
+    _, _ = api.session(m, session_date="2026-02-28")  # 지난달
+    no_show = str(uuid4())
+    api("PUT", f"/sessions/{no_show}", {"member_id": m, "session_date": "2026-03-02", "status": "no_show"})
+    got = api("GET", "/dashboard?today=2026-03-10")
+    assert [(a["id"], a["session"] and a["session"]["id"]) for a in got["appointments"]] == [(missed, None), (early, done), (late, None), (future, None)]
+    assert got["appointments"][1]["start_time"] == "09:00:00" and got["appointments"][1]["memo"] == "하체"
+    assert got["month"] == {"done": 1, "no_show": 1}
+    assert [x["id"] for x in got["unshared"]] == [done]
+    api("POST", f"/sessions/{done}/shared")
+    assert api("GET", "/dashboard?today=2026-03-10")["unshared"] == []
+
+
+def test_appointment_edit_delete_and_limits(api):
+    m = api.member()
+    a = appointment(api, m, "2026-03-10")
+    appointment(api, m, "2026-03-11", "11:30", id=a)
+    found = api("GET", "/dashboard?today=2026-03-10")["appointments"]
+    assert [(x["day"], x["start_time"]) for x in found] == [("2026-03-11", "11:30:00")]
+    appointment(api, m, "2026-03-10", duration_min=5, status=400)
+    appointment(api, m, "2026-03-10", start="25:00", status=400)
+    api("DELETE", f"/appointments/{a}")
+    api("DELETE", f"/appointments/{a}")
+    appointment(api, m, "2026-03-12")
+    api("POST", "/members/delete", {"ids": [m]})
+    assert api("GET", "/dashboard?today=2026-03-10")["appointments"] == []
 
 
 # ---- 기록 ----
@@ -150,6 +192,13 @@ def test_other_trainer_cannot_touch_anything(api, new_trainer):
     assert [x["id"] for x in empty["members"]] == [mine] and not empty["groups"] and not empty["messages"]
     own_session, _ = other.session(mine)
 
+    a = appointment(api, m, "2026-03-10")
+    appointment(other, m, "2026-03-10", status=404)
+    appointment(other, mine, "2026-03-11", id=a, status=409)
+    other("DELETE", f"/appointments/{a}")
+    assert other("GET", "/dashboard?today=2026-03-10")["appointments"] == []
+    assert api("GET", "/dashboard?today=2026-03-10")["appointments"][0]["day"] == "2026-03-10"
+
     other("GET", f"/members/{m}/pt", status=404)
     other("GET", f"/members/{m}/form", status=404)
     other("GET", f"/members/{mine}/form?session_id={s}", status=404)
@@ -194,7 +243,7 @@ def test_signup_name_becomes_trainer_name(new_trainer):
 
 
 def test_public_key_reads_nothing_and_migration_is_repeatable(local):
-    for table in ("members", "pt_sessions", "session_photos", "package_progress"):
+    for table in ("members", "appointments", "pt_sessions", "session_photos", "package_progress"):
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             local.rest("GET", table, [], "", None, "anon")
     for file in sorted(MIGRATIONS.glob("*.sql")):

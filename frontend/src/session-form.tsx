@@ -17,12 +17,12 @@ type NumberKey = keyof typeof numberFields;
 type Fields = Record<NumberKey | typeof textFields[number] | 'session_no' | 'session_date', string> & { status: 'done' | 'no_show'; condition: string | null; exercises: ExerciseInput[] };
 type Draft = { id: string; fields: Fields; photos: PhotoItem[]; removed: string[] };
 
-function start(session?: Session): Draft {
+function start(session?: Session, date = today()): Draft {
   const s = (key: NumberKey | typeof textFields[number] | 'session_no') => String(session?.[key] ?? '');
   return {
     id: session?.id ?? crypto.randomUUID(),
     fields: {
-      session_no: s('session_no'), session_date: session?.session_date ?? today(), status: session?.status ?? 'done', condition: session?.condition ? String(session.condition) : null,
+      session_no: s('session_no'), session_date: session?.session_date ?? date, status: session?.status ?? 'done', condition: session?.condition ? String(session.condition) : null,
       weight: s('weight'), body_fat: s('body_fat'), muscle: s('muscle'), calories: s('calories'), duration_min: s('duration_min'), avg_heart_rate: s('avg_heart_rate'),
       pain: s('pain'), intensity: s('intensity'), trainer_memo: s('trainer_memo'), diet_memo: s('diet_memo'), homework: s('homework'),
       exercises: session?.exercises.length ? session.exercises.map(toInput) : [blankExercise],
@@ -33,8 +33,8 @@ function start(session?: Session): Draft {
 const photoBody = ({ kind, exercise_name, angle, feedback, in_report }: PhotoItem, position: number) => ({ position, kind, exercise_name, angle, feedback: feedback?.trim() || null, in_report });
 
 type Shared = { state: State; busy: boolean; run: Run };
-/** memberId면 새 기록, sessionId면 지난 기록 수정 */
-export default function SessionForm({ memberId, sessionId, ...shared }: Shared & { memberId?: string; sessionId?: string }) {
+/** memberId면 새 기록, sessionId면 지난 기록 수정. date는 지난 일정을 뒤늦게 기록할 때만 받는다. */
+export default function SessionForm({ memberId, sessionId, date, ...shared }: Shared & { memberId?: string; sessionId?: string; date?: string }) {
   const [loaded, setLoaded] = useState<{ session?: Session; info: FormInfo } | null>(null), [error, setError] = useState('');
   const load = useCallback(async () => {
     setError('');
@@ -48,12 +48,12 @@ export default function SessionForm({ memberId, sessionId, ...shared }: Shared &
   if (error) return <div className="error" role="alert">{error} <button className="text-button" onClick={load}>다시 시도</button></div>;
   if (!loaded || !member) return <p className="muted">불러오는 중…</p>;
   if (!loaded.session && !loaded.info.package?.remaining) return <><a className="back" href={'#/members/' + member.id}>← {member.name}</a><div className="notice stack"><strong>{loaded.info.package ? `${loaded.info.package.total_sessions}회를 모두 사용했습니다.` : '등록된 PT 묶음이 없습니다.'}</strong><p>{loaded.info.package ? '재등록(새 묶음 추가)하면 수업을 기록할 수 있습니다.' : 'PT 결제 회차를 먼저 등록해 주세요.'}</p><a className="primary" href={'#/members/' + member.id}>회원 화면에서 등록하기</a></div></>;
-  return <Editor {...shared} member={member} session={loaded.session} info={loaded.info} />;
+  return <Editor {...shared} member={member} session={loaded.session} info={loaded.info} date={date} />;
 }
 
-function Editor({ busy, run, member, session, info }: Shared & { member: Member; session?: Session; info: FormInfo }) {
-  const key = session?.id ?? 'new:' + member.id;
-  const [initial] = useState(() => start(session));
+function Editor({ busy, run, member, session, info, date }: Shared & { member: Member; session?: Session; info: FormInfo; date?: string }) {
+  const key = session?.id ?? 'new:' + member.id + (date ? ':' + date : '');
+  const [initial] = useState(() => start(session, date));
   const [draft, setDraft] = useState<Draft>(() => {
     const kept = loadDraft<Draft>(key);
     // 임시 저장에는 글자만 있다. 이미 올린 사진의 주소는 서버 값에서 다시 붙인다.
