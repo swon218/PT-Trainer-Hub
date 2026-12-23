@@ -16,7 +16,7 @@ async function download(url: string) {
   return r;
 }
 // 이보다 먼저 만든 이미지에는 회원에게 보이지 않아야 할 회차 문구가 있어 다시 만든다.
-const PROGRESS_REMOVED = Date.parse('2026-12-24T00:00:00+09:00');
+const PROGRESS_REMOVED = Date.parse('2026-12-23T21:20:00+09:00');
 
 /** 저장된 수업 한 건: 리포트 이미지를 미리 만들어 두고, 공유 단추는 준비된 이미지만 넘긴다. */
 export default function SessionView({ id, state, run }: { id: string; state: State; run: Run }) {

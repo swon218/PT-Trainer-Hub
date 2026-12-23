@@ -19,7 +19,7 @@ import pgserver
 import psycopg
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from psycopg import sql
 
 MIGRATIONS = Path(__file__).parents[2] / "supabase" / "migrations"
@@ -215,7 +215,7 @@ class LocalSupabase:
         def read(path: str):
             if not file(path).exists():
                 raise HTTPException(404)
-            return Response(file(path).read_bytes(), media_type="image/png" if path.endswith("png") else "image/jpeg")
+            return FileResponse(file(path))  # 실제 저장소처럼 Last-Modified를 함께 보낸다
 
         @app.post("/storage/v1/object/{path:path}")
         async def upload(path: str, request: Request):
