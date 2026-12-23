@@ -136,7 +136,7 @@ export function MemberDetail({ state, member, busy, run }: Shared & { member: Me
       {facts.length > 0 && <dl className="facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
     </section>
     {detail && <section className="panel"><h2>수업 기록</h2>
-      {!detail.sessions.length && <p className="muted small">아직 기록이 없습니다. PT를 기록하면 1회차부터 여기에 쌓입니다.</p>}
+      <p className="muted small">{detail.sessions.length ? '회차를 누르면 사진과 메모까지 펼쳐지고, 오른쪽 화살표를 누르면 PT 리포트가 열립니다.' : '아직 기록이 없습니다. PT를 기록하면 1회차부터 여기에 쌓입니다.'}</p>
       {detail.packages.map((p, i) => {
         const rows = detail.sessions.filter(s => s.package_id === p.id).sort((a, b) => a.session_no - b.session_no || a.session_date.localeCompare(b.session_date));
         return rows.length > 0 && <div key={p.id}>
@@ -152,14 +152,24 @@ export function MemberDetail({ state, member, busy, run }: Shared & { member: Me
   </>;
 }
 
-/** 한 회차의 결과. 누르면 그날의 리포트로 간다. */
+/** 한 회차의 결과. 평소에는 운동 요약만 보이고, 누르면 사진까지 펼쳐진다. 오른쪽 › 만 그날의 리포트로 간다. */
 function Result({ s }: { s: SessionResult }) {
+  const [open, setOpen] = useState(false);
+  const exercises = s.exercises ?? [], photos = s.photos ?? [];
   const measures = [s.weight !== null && `체중 ${s.weight}kg`, s.body_fat !== null && `체지방 ${s.body_fat}%`, s.muscle !== null && `골격근 ${s.muscle}kg`].filter(Boolean);
-  return <li className="result">
-    <a className="row" href={`#/sessions/${s.id}${s.status === 'no_show' ? '/edit' : ''}`}><span className="session-no">{s.session_no}<small>회차</small></span><span className="grow"><strong>{reportDate(s.session_date)}</strong><span className="tags">{s.status === 'no_show' ? <span className="status not_sent">노쇼 · 차감</span> : s.shared_at ? <span className="status sent">공유함</span> : <span className="status ready">공유 전</span>}</span></span><ChevronRight size={18} /></a>
-    {measures.length > 0 && <p><strong>{measures.join(' · ')}</strong></p>}
-    {!!s.exercises?.length && <ul>{s.exercises.map((e, i) => <li key={i}>{e.name} <span className="muted">{exerciseText(e)}</span></li>)}</ul>}
-    {s.trainer_memo && <p className="pre muted">{s.trainer_memo}</p>}
-    {!!s.photos?.length && <div className="photo-strip">{s.photos.map(p => <figure key={p.id}><img src={p.url} alt={`${s.session_no}회차 ${p.kind} 사진`} loading="lazy" /><figcaption>{[p.exercise_name ?? p.kind, p.angle].filter(Boolean).join(' · ')}</figcaption></figure>)}</div>}
+  const line = (e: Exercise) => <>{e.name} <span className="muted">{exerciseText(e)}</span></>;
+  // 펼친 내용을 눌러도 접히도록 줄 전체가 받는다. 키보드로는 안쪽 버튼을 쓴다.
+  return <li className="result" onClick={e => { if (!(e.target as Element).closest('a')) setOpen(!open); }}>
+    <div className="row"><button className="result-toggle" aria-expanded={open}><span className="session-no">{s.session_no}<small>회차</small></span><span className="grow"><strong>{reportDate(s.session_date)}</strong>
+      {!open && exercises.slice(0, 2).map((e, i) => <span className="one-line small" key={i}>{line(e)}</span>)}
+      <span className="tags">{s.status === 'no_show' ? <span className="status not_sent">노쇼 · 차감</span> : s.shared_at ? <span className="status sent">공유함</span> : <span className="status ready">공유 전</span>}{!open && exercises.length > 2 && <span className="tag">운동 {exercises.length - 2}개 더</span>}{!open && photos.length > 0 && <span className="tag">사진 {photos.length}</span>}</span></span></button>
+      <a className="icon-button" href={`#/sessions/${s.id}${s.status === 'no_show' ? '/edit' : ''}`} aria-label={`${s.session_no}회차 ${s.status === 'no_show' ? '노쇼 기록' : 'PT 리포트'} 열기`}><ChevronRight size={20} /></a></div>
+    {open && <div className="result-body">
+      {measures.length > 0 && <p><strong>{measures.join(' · ')}</strong></p>}
+      {exercises.length > 0 && <ul>{exercises.map((e, i) => <li key={i}>{line(e)}</li>)}</ul>}
+      {s.trainer_memo && <p className="pre muted">{s.trainer_memo}</p>}
+      {photos.length > 0 && <div className="photo-strip">{photos.map(p => <figure key={p.id}><img src={p.url} alt={`${s.session_no}회차 ${p.kind} 사진`} /><figcaption>{[p.exercise_name ?? p.kind, p.angle].filter(Boolean).join(' · ')}</figcaption></figure>)}</div>}
+      {!measures.length && !exercises.length && !s.trainer_memo && !photos.length && <p className="muted">더 볼 내용이 없습니다.</p>}
+    </div>}
   </li>;
 }
